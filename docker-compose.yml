@@ -1,0 +1,93 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-America/El_Salvador}
+      POSTGRES_DB: barbados
+      POSTGRES_USER: barbados
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-barbados_local_password}
+    ports:
+      # PostgreSQL solo queda accesible desde el propio PC Windows.
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - barbados_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U barbados -d barbados"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 5s
+
+  db-init:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: dev
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: development
+      TZ: ${TZ:-America/El_Salvador}
+      DATABASE_URL: postgresql://barbados:${POSTGRES_PASSWORD:-barbados_local_password}@db:5432/barbados?schema=public
+    command: ["sh", "-c", "npm run db:push && npm run db:seed"]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: dev
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: development
+      HOST: 0.0.0.0
+      PORT: 3000
+      TZ: ${TZ:-America/El_Salvador}
+      APP_URL: ${APP_URL:-https://192.168.0.6}
+      DATABASE_URL: postgresql://barbados:${POSTGRES_PASSWORD:-barbados_local_password}@db:5432/barbados?schema=public
+      NEXT_ALLOWED_DEV_ORIGINS: ${NEXT_ALLOWED_DEV_ORIGINS:-localhost,127.0.0.1,192.168.0.6}
+      NEXT_TELEMETRY_DISABLED: 1
+    # El frontend ya no se publica directamente en la red local.
+    # Los demás dispositivos entran a través del proxy HTTPS de Caddy.
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - .:/app
+      - barbados_node_modules:/app/node_modules
+      - barbados_next_cache:/app/.next
+      - barbados_uploads:/app/storage/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    command: ["npm", "run", "dev"]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - barbados_caddy_data:/data
+      - barbados_caddy_config:/config
+    depends_on:
+      app:
+        condition: service_started
+
+volumes:
+  barbados_pgdata:
+  barbados_node_modules:
+  barbados_next_cache:
+  barbados_uploads:
+  barbados_caddy_data:
+  barbados_caddy_config:

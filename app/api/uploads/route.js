@@ -1,0 +1,11 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { encryptBuffer } from '@/lib/crypto-config';
+import { rateLimit } from '@/lib/rate-limit';
+import { requireUser } from '@/lib/auth';
+import { json,error,sameOrigin } from '@/lib/http';
+export const runtime='nodejs';
+const allowed=new Map([['image/jpeg','jpg'],['image/png','png'],['image/webp','webp'],['application/pdf','pdf'],['text/plain','txt'],['application/vnd.openxmlformats-officedocument.wordprocessingml.document','docx']]);
+function validFile(type,buffer){if(type==='image/jpeg')return buffer.length>3&&buffer[0]===0xff&&buffer[1]===0xd8&&buffer[2]===0xff;if(type==='image/png')return buffer.subarray(0,8).toString('hex')==='89504e470d0a1a0a';if(type==='image/webp')return buffer.subarray(0,4).toString()==='RIFF'&&buffer.subarray(8,12).toString()==='WEBP';if(type==='application/pdf')return buffer.subarray(0,5).toString()==='%PDF-';if(type==='application/vnd.openxmlformats-officedocument.wordprocessingml.document')return buffer.subarray(0,2).toString()==='PK';if(type==='text/plain')return !buffer.includes(0);return false;}
+export async function POST(request){const user=await requireUser();if(!user)return error('No autorizado.',401);if(!sameOrigin(request))return error('Origen no permitido.',403);if(!rateLimit(`upload:${user.id}`,{limit:25,windowMs:10*60*1000}).ok)return error('Demasiadas subidas. Prueba más tarde.',429);const form=await request.formData().catch(()=>null);const file=form?.get('file');if(!file||typeof file.arrayBuffer!=='function')return error('Archivo requerido.',422);const max=Number(process.env.UPLOAD_MAX_MB||10)*1024*1024;if(file.size>max)return error('El archivo supera el límite permitido.',413);const ext=allowed.get(file.type);if(!ext)return error('Tipo de archivo no permitido.',415);const buffer=Buffer.from(await file.arrayBuffer());if(buffer.length!==file.size||!validFile(file.type,buffer))return error('El contenido del archivo no coincide con su tipo declarado.',422);const folder=path.join(process.cwd(),'storage','uploads');await mkdir(folder,{recursive:true});const name=`${crypto.randomUUID()}.enc`;await writeFile(path.join(folder,name),encryptBuffer(buffer),{flag:'wx'});return json({url:`/api/uploads/${name}`,name:file.name,type:file.type},201);}
