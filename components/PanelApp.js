@@ -9,6 +9,7 @@ import {
   DollarSign,
   LayoutDashboard,
   LogOut,
+  Menu,
   Package,
   Scissors,
   ShoppingBag,
@@ -48,6 +49,7 @@ const fmtDate = (v) =>
 function Avatar({ person, className = 'profile-avatar' }) {
   if (person?.avatarUrl) {
     return (
+      /* eslint-disable-next-line @next/next/no-img-element */
       <img
         src={person.avatarUrl}
         alt={person.name || 'Perfil'}
@@ -72,6 +74,8 @@ export default function PanelApp({ user }) {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState('');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [statsTick, setStatsTick] = useState(0);
 
   const nav =
     currentUser.role === 'ADMIN'
@@ -106,43 +110,85 @@ export default function PanelApp({ user }) {
 
   useEffect(() => {
     if (currentUser.role !== 'ADMIN' || tab !== 'overview') return;
-    loadStats();
-    const timer = setInterval(loadStats, 15000);
-    return () => clearInterval(timer);
-  }, [tab, period, event]);
+    const controller = new AbortController();
 
-  async function loadStats() {
-    setLoading(true);
-    try {
-      const r = await fetch(
-        `/api/dashboard?period=${period}&event=${encodeURIComponent(event)}`
-      );
-      const d = await r.json();
-      if (r.ok) setStats(d);
-      else setNotice(d.error || 'No se pudieron cargar las estadísticas.');
-    } finally {
-      setLoading(false);
-    }
-  }
+    const fetchStats = () => {
+      fetch(
+        `/api/dashboard?period=${period}&event=${encodeURIComponent(event)}`,
+        { signal: controller.signal }
+      )
+        .then(async (r) => {
+          const d = await r.json().catch(() => ({}));
+          if (controller.signal.aborted) return;
+          if (r.ok) {
+            setStats(d);
+          } else {
+            setNotice(d.error || 'No se pudieron cargar las estadísticas.');
+          }
+          setLoading(false);
+        })
+        .catch((err) => {
+          if (err?.name === 'AbortError' || controller.signal.aborted) return;
+          setNotice('No se pudieron cargar las estadísticas.');
+          setLoading(false);
+        });
+    };
+
+    fetchStats();
+    const timer = setInterval(fetchStats, 15000);
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+    };
+  }, [currentUser.role, tab, period, event, statsTick]);
 
   async function logout() {
+    setMobileMenuOpen(false);
     await fetch('/api/auth/logout', { method: 'POST' });
     router.push('/');
     router.refresh();
   }
 
   return (
-    <div className="dashboard-frame">
-      <aside className="dashboard-sidebar">
-        <Link href="/" className="brand panel-brand">
+    <div className={`dashboard-frame ${mobileMenuOpen ? 'menu-open' : ''}`}>
+      {mobileMenuOpen && (
+        <button
+          type="button"
+          className="mobile-backdrop"
+          aria-label="Cerrar menú"
+          onClick={() => setMobileMenuOpen(false)}
+        />
+      )}
+
+      <aside className={`dashboard-sidebar ${mobileMenuOpen ? 'open' : ''}`}>
+        <Link
+          href="/"
+          className="brand panel-brand"
+          onClick={() => setMobileMenuOpen(false)}
+        >
           <span
             className="brand-mark"
-            style={{ width: 38, height: 38, overflow: 'hidden', borderRadius: '999px', padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+            style={{
+              width: 38,
+              height: 38,
+              overflow: 'hidden',
+              borderRadius: '999px',
+              padding: 0,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
           >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={process.env.NEXT_PUBLIC_LOGO_URL || '/logo-1.jpeg'}
               alt="Barbados Control Center"
-              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+              style={{
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover',
+                display: 'block',
+              }}
             />
           </span>
           <span>
@@ -174,6 +220,7 @@ export default function PanelApp({ user }) {
               onClick={() => {
                 setTab(id);
                 setNotice('');
+                setMobileMenuOpen(false);
               }}
             >
               <Icon size={18} />
@@ -183,6 +230,13 @@ export default function PanelApp({ user }) {
         </nav>
 
         <div className="sidebar-bottom">
+          <Link
+            href="/"
+            className="sidebar-link"
+            onClick={() => setMobileMenuOpen(false)}
+          >
+            Ir al inicio
+          </Link>
           <button type="button" onClick={logout}>
             <LogOut size={17} /> Cerrar sesión
           </button>
@@ -192,27 +246,51 @@ export default function PanelApp({ user }) {
 
       <main className="dashboard-main">
         <header className="dashboard-topbar">
-          <div>
-            <span className="eyebrow">
-              PANEL{' '}
-              {currentUser.role === 'ADMIN'
-                ? 'ADMINISTRADOR'
-                : currentUser.role === 'BARBER'
-                  ? 'BARBERO'
-                  : 'CLIENTE'}
-            </span>
-            <h1>{nav.find((x) => x[0] === tab)?.[1] || 'Panel'}</h1>
+          <div className="topbar-left">
+            <button
+              type="button"
+              className="icon-btn mobile-menu-btn"
+              aria-label="Abrir menú"
+              aria-expanded={mobileMenuOpen}
+              onClick={() => setMobileMenuOpen((v) => !v)}
+            >
+              <Menu size={18} />
+            </button>
+            <div>
+              <span className="eyebrow">
+                PANEL{' '}
+                {currentUser.role === 'ADMIN'
+                  ? 'ADMINISTRADOR'
+                  : currentUser.role === 'BARBER'
+                    ? 'BARBERO'
+                    : 'CLIENTE'}
+              </span>
+              <h1>{nav.find((x) => x[0] === tab)?.[1] || 'Panel'}</h1>
+            </div>
           </div>
 
           <div className="top-actions">
+            <Link href="/" className="btn btn-ghost btn-sm">
+              Inicio
+            </Link>
             <PushManager />
             <NotificationCenter />
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={logout}
+              title="Cerrar sesión"
+            >
+              <LogOut size={16} />
+              <span className="hide-mobile">Salir</span>
+            </button>
             <button
               type="button"
               className="top-user"
               onClick={() => {
                 setTab('profile');
                 setNotice('');
+                setMobileMenuOpen(false);
               }}
               title="Ir a mi perfil"
             >
@@ -239,7 +317,10 @@ export default function PanelApp({ user }) {
               setPeriod={setPeriod}
               event={event}
               setEvent={setEvent}
-              reload={loadStats}
+              reload={() => {
+                setLoading(true);
+                setStatsTick((t) => t + 1);
+              }}
               loading={loading}
             />
           )}
@@ -290,7 +371,7 @@ export default function PanelApp({ user }) {
   );
 }
 
-function Overview({ stats, period, setPeriod, event, setEvent, reload }) {
+function Overview({ stats, period, setPeriod, event, setEvent, reload, loading }) {
   const m = stats?.metrics || {};
   return (
     <>
@@ -331,7 +412,9 @@ function Overview({ stats, period, setPeriod, event, setEvent, reload }) {
               <h3>Ingresos por día</h3>
               <p className="muted">Actualización automática de pagos confirmados cada 15 segundos</p>
             </div>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={reload}>Actualizar</button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={reload} disabled={loading}>
+              {loading ? 'Actualizando…' : 'Actualizar'}
+            </button>
           </div>
           <div className="chart-area">
             {stats?.trend?.length ? (
@@ -426,53 +509,82 @@ function Appointments({ user, setNotice }) {
   const [services, setServices] = useState([]);
   const [barbers, setBarbers] = useState([]);
   const [selectedIds, setSelectedIds] = useState([]);
+  const [tick, setTick] = useState(0);
   const [form, setForm] = useState({ serviceId: '', barberId: '', date: '', time: '10:00' });
 
-  async function load() {
-    const r = await fetch('/api/appointments');
-    if (r.ok) {
-      const d = await r.json();
-      const next = d.appointments || [];
-      setItems(next);
-      setSelectedIds((prev) => prev.filter((id) => next.some((a) => a.id === id)));
-    }
-  }
   useEffect(() => {
-    load();
+    const controller = new AbortController();
+
+    fetch('/api/appointments', { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d || controller.signal.aborted) return;
+        const next = d.appointments || [];
+        setItems(next);
+        setSelectedIds((prev) => prev.filter((id) => next.some((a) => a.id === id)));
+      })
+      .catch(() => {});
+
     if (user.role === 'CLIENT') {
-      fetch('/api/services').then((r) => r.json()).then((d) => {
-        setServices(d.services || []);
-        if (d.services?.[0]) setForm((f) => ({ ...f, serviceId: d.services[0].id }));
-      });
+      fetch('/api/services', { signal: controller.signal })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (!d || controller.signal.aborted) return;
+          setServices(d.services || []);
+          if (d.services?.[0]) {
+            setForm((f) => (f.serviceId ? f : { ...f, serviceId: d.services[0].id }));
+          }
+        })
+        .catch(() => {});
     }
+
     if (user.role === 'CLIENT' || user.role === 'ADMIN') {
-      fetch('/api/barbers').then((r) => r.json()).then((d) => setBarbers(d.barbers || []));
+      fetch('/api/barbers', { signal: controller.signal })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (!d || controller.signal.aborted) return;
+          setBarbers(d.barbers || []);
+        })
+        .catch(() => {});
     }
-  }, []);
+
+    return () => controller.abort();
+  }, [user.role, tick]);
 
   async function update(id, data) {
-    const r = await fetch(`/api/appointments/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+    const r = await fetch(`/api/appointments/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
     const d = await r.json();
     if (!r.ok) setNotice(d.error || 'No se pudo actualizar.');
-    else { setNotice('Cita actualizada.'); load(); }
+    else {
+      setNotice('Cita actualizada.');
+      setTick((t) => t + 1);
+    }
   }
 
   async function removeOne(id) {
     if (!window.confirm('¿Borrar esta cita definitivamente de la base de datos?')) return;
     const r = await fetch(`/api/appointments/${id}`, { method: 'DELETE' });
     const d = await r.json().catch(() => ({}));
-    if (!r.ok) { setNotice(d.error || 'No se pudo borrar la cita.'); return; }
+    if (!r.ok) {
+      setNotice(d.error || 'No se pudo borrar la cita.');
+      return;
+    }
     setSelectedIds((prev) => prev.filter((x) => x !== id));
     setNotice('Cita eliminada.');
-    load();
+    setTick((t) => t + 1);
   }
 
   async function bulkDelete(mode) {
-    const msg = mode === 'SELECTED'
-      ? `¿Borrar ${selectedIds.length} cita(s) seleccionada(s) definitivamente?`
-      : mode === 'CLEAN_CLOSED'
-      ? '¿Limpiar todas las citas canceladas y completadas?'
-      : '¿Borrar TODAS las citas de la base de datos?';
+    const msg =
+      mode === 'SELECTED'
+        ? `¿Borrar ${selectedIds.length} cita(s) seleccionada(s) definitivamente?`
+        : mode === 'CLEAN_CLOSED'
+          ? '¿Limpiar todas las citas canceladas y completadas?'
+          : '¿Borrar TODAS las citas de la base de datos?';
     if (!window.confirm(msg)) return;
     const r = await fetch('/api/appointments/bulk-delete', {
       method: 'POST',
@@ -480,14 +592,19 @@ function Appointments({ user, setNotice }) {
       body: JSON.stringify({ mode, ids: selectedIds }),
     });
     const d = await r.json().catch(() => ({}));
-    if (!r.ok) { setNotice(d.error || 'No se pudieron borrar las citas.'); return; }
+    if (!r.ok) {
+      setNotice(d.error || 'No se pudieron borrar las citas.');
+      return;
+    }
     setSelectedIds([]);
     setNotice(`Se eliminaron ${d.count ?? 0} cita(s).`);
-    load();
+    setTick((t) => t + 1);
   }
 
   function toggleSelect(id) {
-    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
   }
 
   const allSelected = items.length > 0 && items.every((a) => selectedIds.includes(a.id));
@@ -495,11 +612,18 @@ function Appointments({ user, setNotice }) {
   async function book(e) {
     e.preventDefault();
     const startsAt = new Date(`${form.date}T${form.time}:00`).toISOString();
-    const r = await fetch('/api/appointments', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...form, startsAt }) });
+    const r = await fetch('/api/appointments', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...form, startsAt }),
+    });
     const d = await r.json();
-    if (!r.ok) { setNotice(d.error || 'No se pudo reservar.'); return; }
+    if (!r.ok) {
+      setNotice(d.error || 'No se pudo reservar.');
+      return;
+    }
     setNotice('Cita solicitada.');
-    load();
+    setTick((t) => t + 1);
   }
 
   return (
@@ -507,17 +631,34 @@ function Appointments({ user, setNotice }) {
       <div className="section-headline">
         <div>
           <h2>{user.role === 'CLIENT' ? 'Reserva un servicio' : 'Agenda de citas'}</h2>
-          <p className="muted">{user.role === 'BARBER' ? 'Gestiona las citas asignadas a tu agenda.' : 'Consulta los horarios y estados de las reservas.'}</p>
+          <p className="muted">
+            {user.role === 'BARBER'
+              ? 'Gestiona las citas asignadas a tu agenda.'
+              : 'Consulta los horarios y estados de las reservas.'}
+          </p>
         </div>
         {user.role === 'ADMIN' && (
           <div className="actions-cell">
-            <button type="button" className="btn btn-ghost btn-sm" disabled={!selectedIds.length} onClick={() => bulkDelete('SELECTED')}>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              disabled={!selectedIds.length}
+              onClick={() => bulkDelete('SELECTED')}
+            >
               Borrar seleccionadas ({selectedIds.length})
             </button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => bulkDelete('CLEAN_CLOSED')}>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => bulkDelete('CLEAN_CLOSED')}
+            >
               Limpiar cerradas
             </button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => bulkDelete('ALL')}>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => bulkDelete('ALL')}
+            >
               Limpiar todas
             </button>
           </div>
@@ -525,17 +666,42 @@ function Appointments({ user, setNotice }) {
       </div>
       {user.role === 'CLIENT' && (
         <form className="inline-form booking-inline" onSubmit={book}>
-          <select required value={form.serviceId} onChange={(e) => setForm({ ...form, serviceId: e.target.value })}>
+          <select
+            required
+            value={form.serviceId}
+            onChange={(e) => setForm({ ...form, serviceId: e.target.value })}
+          >
             <option value="">Servicio</option>
-            {services.map((s) => <option key={s.id} value={s.id}>{s.name} · {money(s.price)}</option>)}
+            {services.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name} · {money(s.price)}
+              </option>
+            ))}
           </select>
-          <select value={form.barberId} onChange={(e) => setForm({ ...form, barberId: e.target.value })}>
+          <select
+            value={form.barberId}
+            onChange={(e) => setForm({ ...form, barberId: e.target.value })}
+          >
             <option value="">Cualquier barbero</option>
-            {barbers.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            {barbers.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
           </select>
-          <input type="date" min={new Date().toISOString().slice(0, 10)} value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} required />
+          <input
+            type="date"
+            min={new Date().toISOString().slice(0, 10)}
+            value={form.date}
+            onChange={(e) => setForm({ ...form, date: e.target.value })}
+            required
+          />
           <select value={form.time} onChange={(e) => setForm({ ...form, time: e.target.value })}>
-            {['08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00'].map((t) => <option key={t}>{t}</option>)}
+            {['08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00'].map(
+              (t) => (
+                <option key={t}>{t}</option>
+              )
+            )}
           </select>
           <button className="btn btn-primary">Reservar</button>
         </form>
@@ -545,48 +711,121 @@ function Appointments({ user, setNotice }) {
           <thead>
             <tr>
               {user.role === 'ADMIN' && (
-                <th><input type="checkbox" checked={allSelected} onChange={() => setSelectedIds(allSelected ? [] : items.map((a) => a.id))} aria-label="Seleccionar todas" /></th>
+                <th>
+                  <input
+                    type="checkbox"
+                    checked={allSelected}
+                    onChange={() =>
+                      setSelectedIds(allSelected ? [] : items.map((a) => a.id))
+                    }
+                    aria-label="Seleccionar todas"
+                  />
+                </th>
               )}
-              <th>Servicio / cliente</th><th>Fecha</th><th>Barbero</th><th>Estado</th><th>Importe</th><th>Acción</th>
+              <th>Servicio / cliente</th>
+              <th>Fecha</th>
+              <th>Barbero</th>
+              <th>Estado</th>
+              <th>Importe</th>
+              <th>Acción</th>
             </tr>
           </thead>
           <tbody>
             {items.map((a) => (
               <tr key={a.id}>
                 {user.role === 'ADMIN' && (
-                  <td><input type="checkbox" checked={selectedIds.includes(a.id)} onChange={() => toggleSelect(a.id)} aria-label={`Seleccionar cita ${a.id}`} /></td>
+                  <td>
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.includes(a.id)}
+                      onChange={() => toggleSelect(a.id)}
+                      aria-label={`Seleccionar cita ${a.id}`}
+                    />
+                  </td>
                 )}
-                <td><b>{a.service?.name}</b><small>{a.client?.name}</small></td>
+                <td>
+                  <b>{a.service?.name}</b>
+                  <small>{a.client?.name}</small>
+                </td>
                 <td>{fmtDate(a.startsAt)}</td>
                 <td>{a.barber?.name || 'Sin asignar'}</td>
-                <td><span className={`status ${a.status.toLowerCase()}`}>{a.status}</span></td>
+                <td>
+                  <span className={`status ${a.status.toLowerCase()}`}>{a.status}</span>
+                </td>
                 <td>{money(a.price)}</td>
                 <td className="actions-cell">
                   {user.role === 'ADMIN' && (
                     <>
-                      <select defaultValue={a.status} onChange={(e) => update(a.id, { status: e.target.value })}>
-                        <option value="PENDING">Pendiente</option><option value="CONFIRMED">Confirmada</option><option value="COMPLETED">Completada</option><option value="CANCELLED">Cancelada</option>
+                      <select
+                        defaultValue={a.status}
+                        onChange={(e) => update(a.id, { status: e.target.value })}
+                      >
+                        <option value="PENDING">Pendiente</option>
+                        <option value="CONFIRMED">Confirmada</option>
+                        <option value="COMPLETED">Completada</option>
+                        <option value="CANCELLED">Cancelada</option>
                       </select>
-                      <select aria-label="Asignar barbero" value={a.barberId || ''} onChange={(e) => update(a.id, { barberId: e.target.value || null })}>
+                      <select
+                        aria-label="Asignar barbero"
+                        value={a.barberId || ''}
+                        onChange={(e) =>
+                          update(a.id, { barberId: e.target.value || null })
+                        }
+                      >
                         <option value="">Sin asignar</option>
-                        {barbers.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                        {barbers.map((b) => (
+                          <option key={b.id} value={b.id}>
+                            {b.name}
+                          </option>
+                        ))}
                       </select>
-                      <button type="button" className="icon-btn danger" title="Borrar cita" onClick={() => removeOne(a.id)}>
+                      <button
+                        type="button"
+                        className="icon-btn danger"
+                        title="Borrar cita"
+                        onClick={() => removeOne(a.id)}
+                      >
                         <Trash2 size={16} />
                       </button>
                     </>
                   )}
                   {user.role === 'BARBER' && (
-                    <select defaultValue={a.status} onChange={(e) => update(a.id, { status: e.target.value })}>
-                      <option value="PENDING">Pendiente</option><option value="CONFIRMED">Confirmada</option><option value="COMPLETED">Completada</option>
+                    <select
+                      aria-label="Estado de cita"
+                      defaultValue={a.status}
+                      onChange={(e) => update(a.id, { status: e.target.value })}
+                    >
+                      <option value="PENDING">Pendiente</option>
+                      <option value="CONFIRMED">Confirmada</option>
+                      <option value="COMPLETED">Completada</option>
                     </select>
                   )}
                   {user.role === 'CLIENT' && a.status !== 'CANCELLED' && (
                     <>
-                      <button type="button" className="btn btn-ghost btn-sm" disabled={a.payment?.status === 'PAID'} onClick={async () => { const r = await fetch('/api/payments/wompi', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ appointmentId: a.id }) }); const d = await r.json(); if (r.ok) location.href = d.checkoutUrl; else setNotice(d.error || 'No se pudo iniciar el pago.'); }}>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        disabled={a.payment?.status === 'PAID'}
+                        onClick={async () => {
+                          const r = await fetch('/api/payments/wompi', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ appointmentId: a.id }),
+                          });
+                          const d = await r.json();
+                          if (r.ok) location.href = d.checkoutUrl;
+                          else setNotice(d.error || 'No se pudo iniciar el pago.');
+                        }}
+                      >
                         {a.payment?.status === 'PAID' ? 'Pagado' : 'Pagar'}
                       </button>
-                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => update(a.id, { status: 'CANCELLED' })}>Cancelar</button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => update(a.id, { status: 'CANCELLED' })}
+                      >
+                        Cancelar
+                      </button>
                     </>
                   )}
                 </td>
@@ -599,53 +838,239 @@ function Appointments({ user, setNotice }) {
     </>
   );
 }
+
 function Products({ setNotice }) {
   const [items, setItems] = useState([]);
-  const [form, setForm] = useState({ name: '', description: '', category: 'BARBER', sku: '', price: '', cost: '', stock: '', imageUrl: '' });
+  const [tick, setTick] = useState(0);
+  const [form, setForm] = useState({
+    name: '',
+    description: '',
+    category: 'BARBER',
+    sku: '',
+    price: '',
+    cost: '',
+    stock: '',
+    imageUrl: '',
+  });
   const [editing, setEditing] = useState(null);
-  async function load() { const r = await fetch('/api/products?category='); if (r.ok) { const d = await r.json(); setItems(d.products || []); } }
-  useEffect(() => { load(); }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/products?category=', { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d || controller.signal.aborted) return;
+        setItems(d.products || []);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [tick]);
+
   async function save(e) {
     e.preventDefault();
-    const r = await fetch(editing ? `/api/products/${editing}` : '/api/products', { method: editing ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...form, price: Number(form.price), cost: Number(form.cost), stock: Number(form.stock) }) });
+    const r = await fetch(editing ? `/api/products/${editing}` : '/api/products', {
+      method: editing ? 'PATCH' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...form,
+        price: Number(form.price),
+        cost: Number(form.cost),
+        stock: Number(form.stock),
+      }),
+    });
     const d = await r.json();
-    if (!r.ok) { setNotice(d.error || 'No se pudo guardar.'); return; }
-    setNotice('Producto guardado.'); setEditing(null); setForm({ name: '', description: '', category: 'BARBER', sku: '', price: '', cost: '', stock: '', imageUrl: '' }); load();
+    if (!r.ok) {
+      setNotice(d.error || 'No se pudo guardar.');
+      return;
+    }
+    setNotice('Producto guardado.');
+    setEditing(null);
+    setForm({
+      name: '',
+      description: '',
+      category: 'BARBER',
+      sku: '',
+      price: '',
+      cost: '',
+      stock: '',
+      imageUrl: '',
+    });
+    setTick((t) => t + 1);
   }
-  function edit(p) { setEditing(p.id); setForm({ name: p.name, description: p.description || '', category: p.category, sku: p.sku || '', price: p.price, cost: p.cost, stock: p.stock, imageUrl: p.imageUrl || '' }); }
-  async function archive(id) { if (!confirm('¿Archivar este producto?')) return; const r = await fetch(`/api/products/${id}`, { method: 'DELETE' }); if (r.ok) { setNotice('Producto archivado.'); load(); } }
+
+  function edit(p) {
+    setEditing(p.id);
+    setForm({
+      name: p.name,
+      description: p.description || '',
+      category: p.category,
+      sku: p.sku || '',
+      price: p.price,
+      cost: p.cost,
+      stock: p.stock,
+      imageUrl: p.imageUrl || '',
+    });
+  }
+
+  async function archive(id) {
+    if (!window.confirm('¿Archivar este producto?')) return;
+    const r = await fetch(`/api/products/${id}`, { method: 'DELETE' });
+    if (r.ok) {
+      setNotice('Producto archivado.');
+      setTick((t) => t + 1);
+    }
+  }
+
   return (
     <>
-      <div className="section-headline"><div><h2>Catálogo de productos</h2><p className="muted">Barbería y moda se mantienen en categorías independientes.</p></div></div>
+      <div className="section-headline">
+        <div>
+          <h2>Catálogo de productos</h2>
+          <p className="muted">Barbería y moda se mantienen en categorías independientes.</p>
+        </div>
+      </div>
       <div className="management-layout">
         <form className="panel-card edit-form" onSubmit={save}>
           <h3>{editing ? 'Editar producto' : 'Nuevo producto'}</h3>
-          <label>Nombre<input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></label>
-          <label>Descripción<textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
-          <label>Categoría<select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}><option value="BARBER">Productos de barbería</option><option value="FASHION">Camisas, relojes, perfumes</option></select></label>
+          <label>
+            Nombre
+            <input
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              required
+            />
+          </label>
+          <label>
+            Descripción
+            <textarea
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+            />
+          </label>
+          <label>
+            Categoría
+            <select
+              value={form.category}
+              onChange={(e) => setForm({ ...form, category: e.target.value })}
+            >
+              <option value="BARBER">Productos de barbería</option>
+              <option value="FASHION">Camisas, relojes, perfumes</option>
+            </select>
+          </label>
           <div className="two-fields">
-            <label>Precio ($)<input type="number" min="0.01" step="0.01" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} required /></label>
-            <label>Costo ($)<input type="number" min="0" step="0.01" value={form.cost} onChange={(e) => setForm({ ...form, cost: e.target.value })} required /></label>
+            <label>
+              Precio ($)
+              <input
+                type="number"
+                min="0.01"
+                step="0.01"
+                value={form.price}
+                onChange={(e) => setForm({ ...form, price: e.target.value })}
+                required
+              />
+            </label>
+            <label>
+              Costo ($)
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={form.cost}
+                onChange={(e) => setForm({ ...form, cost: e.target.value })}
+                required
+              />
+            </label>
           </div>
           <div className="two-fields">
-            <label>Stock<input type="number" min="0" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} required /></label>
-            <label>SKU<input value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} /></label>
+            <label>
+              Stock
+              <input
+                type="number"
+                min="0"
+                value={form.stock}
+                onChange={(e) => setForm({ ...form, stock: e.target.value })}
+                required
+              />
+            </label>
+            <label>
+              SKU
+              <input
+                value={form.sku}
+                onChange={(e) => setForm({ ...form, sku: e.target.value })}
+              />
+            </label>
           </div>
-          <label>URL de imagen (opcional)<input type="url" value={form.imageUrl} onChange={(e) => setForm({ ...form, imageUrl: e.target.value })} /></label>
-          <button className="btn btn-primary btn-full">{editing ? 'Guardar cambios' : 'Crear producto'}</button>
-          {editing && <button type="button" className="btn btn-ghost btn-full" onClick={() => { setEditing(null); setForm({ name: '', description: '', category: 'BARBER', sku: '', price: '', cost: '', stock: '', imageUrl: '' }); }}>Cancelar edición</button>}
+          <label>
+            URL de imagen (opcional)
+            <input
+              type="url"
+              value={form.imageUrl}
+              onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
+            />
+          </label>
+          <button className="btn btn-primary btn-full">
+            {editing ? 'Guardar cambios' : 'Crear producto'}
+          </button>
+          {editing && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-full"
+              onClick={() => {
+                setEditing(null);
+                setForm({
+                  name: '',
+                  description: '',
+                  category: 'BARBER',
+                  sku: '',
+                  price: '',
+                  cost: '',
+                  stock: '',
+                  imageUrl: '',
+                });
+              }}
+            >
+              Cancelar edición
+            </button>
+          )}
         </form>
         <div className="table-wrap panel-card">
           <table>
-            <thead><tr><th>Producto</th><th>Categoría</th><th>Precio</th><th>Costo</th><th>Físico</th><th>Reservado</th><th>Disponible</th><th></th></tr></thead>
+            <thead>
+              <tr>
+                <th>Producto</th>
+                <th>Categoría</th>
+                <th>Precio</th>
+                <th>Costo</th>
+                <th>Físico</th>
+                <th>Reservado</th>
+                <th>Disponible</th>
+                <th></th>
+              </tr>
+            </thead>
             <tbody>
               {items.map((p) => (
                 <tr key={p.id}>
-                  <td><b>{p.name}</b><small>{p.sku}</small></td><td>{p.category === 'BARBER' ? 'Barber' : 'Moda'}</td>
-                  <td>{money(p.price)}</td><td>{money(p.cost)}</td><td>{p.stock}</td><td>{p.reservedStock || 0}</td><td>{p.availableStock ?? p.stock}</td>
+                  <td>
+                    <b>{p.name}</b>
+                    <small>{p.sku}</small>
+                  </td>
+                  <td>{p.category === 'BARBER' ? 'Barber' : 'Moda'}</td>
+                  <td>{money(p.price)}</td>
+                  <td>{money(p.cost)}</td>
+                  <td>{p.stock}</td>
+                  <td>{p.reservedStock || 0}</td>
+                  <td>{p.availableStock ?? p.stock}</td>
                   <td className="actions-cell">
-                    <button type="button" className="icon-btn" onClick={() => edit(p)}><Pencil size={16} /></button>
-                    <button type="button" className="icon-btn danger" onClick={() => archive(p.id)}><Trash2 size={16} /></button>
+                    <button type="button" className="icon-btn" onClick={() => edit(p)}>
+                      <Pencil size={16} />
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-btn danger"
+                      onClick={() => archive(p.id)}
+                    >
+                      <Trash2 size={16} />
+                    </button>
                   </td>
                 </tr>
               ))}
@@ -660,39 +1085,144 @@ function Products({ setNotice }) {
 
 function Services({ setNotice }) {
   const [items, setItems] = useState([]);
+  const [tick, setTick] = useState(0);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState({ name: '', description: '', price: '', durationMin: '30' });
-  async function load() { const r = await fetch('/api/services'); if (r.ok) { const d = await r.json(); setItems(d.services || []); } }
-  useEffect(() => { load(); }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/services', { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d || controller.signal.aborted) return;
+        setItems(d.services || []);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [tick]);
+
   async function save(e) {
     e.preventDefault();
-    const r = await fetch(editing ? `/api/services/${editing}` : '/api/services', { method: editing ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...form, price: Number(form.price), durationMin: Number(form.durationMin) }) });
+    const r = await fetch(editing ? `/api/services/${editing}` : '/api/services', {
+      method: editing ? 'PATCH' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...form,
+        price: Number(form.price),
+        durationMin: Number(form.durationMin),
+      }),
+    });
     const d = await r.json();
-    if (!r.ok) { setNotice(d.error || 'No se pudo guardar.'); return; }
-    setForm({ name: '', description: '', price: '', durationMin: '30' }); setEditing(null); setNotice('Servicio guardado.'); load();
+    if (!r.ok) {
+      setNotice(d.error || 'No se pudo guardar.');
+      return;
+    }
+    setForm({ name: '', description: '', price: '', durationMin: '30' });
+    setEditing(null);
+    setNotice('Servicio guardado.');
+    setTick((t) => t + 1);
   }
-  function edit(s) { setEditing(s.id); setForm({ name: s.name, description: s.description || '', price: s.price, durationMin: String(s.durationMin) }); }
-  async function archive(id) { if (!confirm('¿Archivar servicio?')) return; await fetch(`/api/services/${id}`, { method: 'DELETE' }); load(); }
+
+  function edit(s) {
+    setEditing(s.id);
+    setForm({
+      name: s.name,
+      description: s.description || '',
+      price: s.price,
+      durationMin: String(s.durationMin),
+    });
+  }
+
+  async function archive(id) {
+    if (!window.confirm('¿Archivar servicio?')) return;
+    await fetch(`/api/services/${id}`, { method: 'DELETE' });
+    setTick((t) => t + 1);
+  }
+
   return (
     <>
-      <div className="section-headline"><div><h2>Servicios de barbería</h2><p className="muted">Precios y duración que aparecen en el flujo de reservas.</p></div></div>
+      <div className="section-headline">
+        <div>
+          <h2>Servicios de barbería</h2>
+          <p className="muted">Precios y duración que aparecen en el flujo de reservas.</p>
+        </div>
+      </div>
       <div className="management-layout">
         <form className="panel-card edit-form" onSubmit={save}>
           <h3>{editing ? 'Actualizar servicio' : 'Nuevo servicio'}</h3>
-          <label>Nombre<input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></label>
-          <label>Descripción<textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
-          <label>Precio<input type="number" min="0.01" step="0.01" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} required /></label>
-          <label>Duración (minutos)<input type="number" min="5" max="480" value={form.durationMin} onChange={(e) => setForm({ ...form, durationMin: e.target.value })} required /></label>
-          <button className="btn btn-primary btn-full">{editing ? 'Guardar cambios' : 'Crear servicio'}</button>
-          {editing && <button type="button" className="btn btn-ghost btn-full" onClick={() => { setEditing(null); setForm({ name: '', description: '', price: '', durationMin: '30' }); }}>Cancelar</button>}
+          <label>
+            Nombre
+            <input
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              required
+            />
+          </label>
+          <label>
+            Descripción
+            <textarea
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+            />
+          </label>
+          <label>
+            Precio
+            <input
+              type="number"
+              min="0.01"
+              step="0.01"
+              value={form.price}
+              onChange={(e) => setForm({ ...form, price: e.target.value })}
+              required
+            />
+          </label>
+          <label>
+            Duración (minutos)
+            <input
+              type="number"
+              min="5"
+              max="480"
+              value={form.durationMin}
+              onChange={(e) => setForm({ ...form, durationMin: e.target.value })}
+              required
+            />
+          </label>
+          <button className="btn btn-primary btn-full">
+            {editing ? 'Guardar cambios' : 'Crear servicio'}
+          </button>
+          {editing && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-full"
+              onClick={() => {
+                setEditing(null);
+                setForm({ name: '', description: '', price: '', durationMin: '30' });
+              }}
+            >
+              Cancelar
+            </button>
+          )}
         </form>
         <div className="service-admin-list">
           {items.map((s) => (
             <div className="panel-card service-admin-item" key={s.id}>
-              <div><b>{s.name}</b><p>{s.description}</p><small>{s.durationMin} min</small></div>
+              <div>
+                <b>{s.name}</b>
+                <p>{s.description}</p>
+                <small>{s.durationMin} min</small>
+              </div>
               <strong>{money(s.price)}</strong>
-              <button type="button" className="icon-btn" onClick={() => edit(s)} title="Editar"><Pencil size={16} /></button>
-              <button type="button" className="icon-btn danger" onClick={() => archive(s.id)} title="Archivar"><Trash2 size={16} /></button>
+              <button type="button" className="icon-btn" onClick={() => edit(s)} title="Editar">
+                <Pencil size={16} />
+              </button>
+              <button
+                type="button"
+                className="icon-btn danger"
+                onClick={() => archive(s.id)}
+                title="Archivar"
+              >
+                <Trash2 size={16} />
+              </button>
             </div>
           ))}
           {!items.length && <div className="empty-state panel-card">No hay servicios activos.</div>}
@@ -704,36 +1234,103 @@ function Services({ setNotice }) {
 
 function Orders({ user, setNotice }) {
   const [items, setItems] = useState([]);
-  async function load() { const r = await fetch('/api/orders'); if (r.ok) { const d = await r.json(); setItems(d.orders || []); } }
-  useEffect(() => { load(); }, []);
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/orders', { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d || controller.signal.aborted) return;
+        setItems(d.orders || []);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [tick]);
+
   async function changeStatus(id, status) {
-    const r = await fetch(`/api/orders/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
+    const r = await fetch(`/api/orders/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status }),
+    });
     const d = await r.json();
     if (!r.ok) setNotice(d.error || 'No se pudo actualizar el pedido.');
-    else { setNotice('Estado del pedido actualizado.'); load(); }
+    else {
+      setNotice('Estado del pedido actualizado.');
+      setTick((t) => t + 1);
+    }
   }
+
   return (
     <>
-      <div className="section-headline"><div><h2>Pedidos y pagos</h2><p className="muted">Solo los pagos confirmados por el webhook se consideran pagados.</p></div></div>
+      <div className="section-headline">
+        <div>
+          <h2>Pedidos y pagos</h2>
+          <p className="muted">Solo los pagos confirmados por el webhook se consideran pagados.</p>
+        </div>
+      </div>
       <div className="table-wrap panel-card">
         <table>
-          <thead><tr><th>Pedido</th><th>Cliente</th><th>Fecha</th><th>Detalle</th><th>Total</th><th>Pago</th><th>Estado</th></tr></thead>
+          <thead>
+            <tr>
+              <th>Pedido</th>
+              <th>Cliente</th>
+              <th>Fecha</th>
+              <th>Detalle</th>
+              <th>Total</th>
+              <th>Pago</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
           <tbody>
             {items.map((o) => (
               <tr key={o.id}>
-                <td>#{o.id.slice(0, 8)}</td><td>{o.user?.name}</td><td>{fmtDate(o.createdAt)}</td>
-                <td>{o.items.map((i) => <div key={i.id}>{i.quantity} × {i.product?.name}</div>)}</td>
-                <td><b>{money(o.total)}</b></td>
+                <td>#{o.id.slice(0, 8)}</td>
+                <td>{o.user?.name}</td>
+                <td>{fmtDate(o.createdAt)}</td>
                 <td>
-                  <span className={`status ${o.paymentStatus.toLowerCase()}`}>{o.paymentStatus}</span>
+                  {o.items.map((i) => (
+                    <div key={i.id}>
+                      {i.quantity} × {i.product?.name}
+                    </div>
+                  ))}
+                </td>
+                <td>
+                  <b>{money(o.total)}</b>
+                </td>
+                <td>
+                  <span className={`status ${o.paymentStatus.toLowerCase()}`}>
+                    {o.paymentStatus}
+                  </span>
                   {o.paymentStatus === 'PENDING' && user.role === 'CLIENT' && (
-                    <button type="button" className="small-link pay-link-btn" onClick={async () => { const r = await fetch('/api/payments/wompi', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderId: o.id }) }); const d = await r.json(); if (r.ok) location.href = d.checkoutUrl; else setNotice(d.error || 'No se pudo iniciar el pago.'); }}>Continuar al pago</button>
+                    <button
+                      type="button"
+                      className="small-link pay-link-btn"
+                      onClick={async () => {
+                        const r = await fetch('/api/payments/wompi', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ orderId: o.id }),
+                        });
+                        const d = await r.json();
+                        if (r.ok) location.href = d.checkoutUrl;
+                        else setNotice(d.error || 'No se pudo iniciar el pago.');
+                      }}
+                    >
+                      Continuar al pago
+                    </button>
                   )}
                 </td>
                 <td>
                   {o.paymentStatus === 'PAID' ? (
-                    <select value={o.status} onChange={(e) => changeStatus(o.id, e.target.value)}>
-                      <option value="PAID">Pagado</option><option value="PROCESSING">En preparación</option><option value="COMPLETED">Completado</option>
+                    <select
+                      value={o.status}
+                      onChange={(e) => changeStatus(o.id, e.target.value)}
+                    >
+                      <option value="PAID">Pagado</option>
+                      <option value="PROCESSING">En preparación</option>
+                      <option value="COMPLETED">Completado</option>
                     </select>
                   ) : (
                     <span className={`status ${o.status.toLowerCase()}`}>{o.status}</span>
@@ -751,27 +1348,39 @@ function Orders({ user, setNotice }) {
 
 function UsersManager({ setNotice }) {
   const [items, setItems] = useState([]);
+  const [tick, setTick] = useState(0);
   const [roleFilter, setRoleFilter] = useState('ALL');
   const [editing, setEditing] = useState(null);
-  const [form, setForm] = useState({ name: '', email: '', password: '', phone: '', role: 'BARBER' });
-
-  async function load() {
-    const r = await fetch('/api/users');
-    if (r.ok) {
-      const d = await r.json();
-      setItems(d.users || []);
-    }
-  }
+  const [form, setForm] = useState({
+    name: '',
+    email: '',
+    password: '',
+    phone: '',
+    role: 'BARBER',
+  });
 
   useEffect(() => {
-    load();
-  }, []);
+    const controller = new AbortController();
+    fetch('/api/users', { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d || controller.signal.aborted) return;
+        setItems(d.users || []);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [tick]);
 
   async function save(e) {
     e.preventDefault();
     const isEdit = Boolean(editing);
     const body = isEdit
-      ? { name: form.name, phone: form.phone || null, role: form.role, ...(form.password ? { password: form.password } : {}) }
+      ? {
+          name: form.name,
+          phone: form.phone || null,
+          role: form.role,
+          ...(form.password ? { password: form.password } : {}),
+        }
       : form;
     const r = await fetch(isEdit ? `/api/users/${editing}` : '/api/users', {
       method: isEdit ? 'PATCH' : 'POST',
@@ -786,12 +1395,18 @@ function UsersManager({ setNotice }) {
     setForm({ name: '', email: '', password: '', phone: '', role: 'BARBER' });
     setEditing(null);
     setNotice(isEdit ? 'Usuario actualizado.' : 'Usuario creado.');
-    load();
+    setTick((t) => t + 1);
   }
 
   function edit(u) {
     setEditing(u.id);
-    setForm({ name: u.name, email: u.email, password: '', phone: u.phone || '', role: u.role });
+    setForm({
+      name: u.name,
+      email: u.email,
+      password: '',
+      phone: u.phone || '',
+      role: u.role,
+    });
   }
 
   async function updateRole(id, role) {
@@ -803,11 +1418,11 @@ function UsersManager({ setNotice }) {
     const d = await r.json().catch(() => ({}));
     if (!r.ok) {
       setNotice(d.error || 'No se pudo cambiar el rol.');
-      load();
+      setTick((t) => t + 1);
       return;
     }
     setNotice('Rol actualizado.');
-    load();
+    setTick((t) => t + 1);
   }
 
   async function toggle(id, active) {
@@ -822,7 +1437,7 @@ function UsersManager({ setNotice }) {
       return;
     }
     setNotice(!active ? 'Usuario activado.' : 'Usuario desactivado.');
-    load();
+    setTick((t) => t + 1);
   }
 
   async function removeUser(u, hard = true) {
@@ -841,7 +1456,7 @@ function UsersManager({ setNotice }) {
       return;
     }
     setNotice(hard ? `Usuario ${u.role} eliminado.` : `Usuario ${u.role} desactivado.`);
-    load();
+    setTick((t) => t + 1);
   }
 
   const visibleItems = items.filter((u) => roleFilter === 'ALL' || u.role === roleFilter);
@@ -851,10 +1466,16 @@ function UsersManager({ setNotice }) {
       <div className="section-headline">
         <div>
           <h2>Usuarios y empleados</h2>
-          <p className="muted">El administrador crea las cuentas internas, actualiza perfiles, filtra por rol y elimina usuarios.</p>
+          <p className="muted">
+            El administrador crea las cuentas internas, actualiza perfiles, filtra por rol y elimina usuarios.
+          </p>
         </div>
         <div className="toolbar-selects">
-          <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} aria-label="Filtrar usuarios por rol">
+          <select
+            value={roleFilter}
+            onChange={(e) => setRoleFilter(e.target.value)}
+            aria-label="Filtrar usuarios por rol"
+          >
             <option value="ALL">Todos los roles ({items.length})</option>
             <option value="BARBER">Barberos (BARBER)</option>
             <option value="CLIENT">Clientes (CLIENT)</option>
@@ -865,12 +1486,55 @@ function UsersManager({ setNotice }) {
       <div className="management-layout">
         <form className="panel-card edit-form" onSubmit={save}>
           <h3>{editing ? 'Editar cuenta' : 'Crear cuenta'}</h3>
-          <label>Nombre<input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></label>
-          <label>Correo<input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required disabled={Boolean(editing)} /></label>
-          <label>{editing ? 'Nueva contraseña (opcional)' : 'Contraseña temporal'}<input type="password" minLength="10" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required={!editing} /></label>
-          <label>Teléfono<input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></label>
-          <label>Rol<select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}><option value="BARBER">Barbero</option><option value="CLIENT">Cliente</option><option value="ADMIN">Administrador</option></select></label>
-          <button className="btn btn-primary btn-full">{editing ? 'Guardar cambios' : 'Crear usuario'}</button>
+          <label>
+            Nombre
+            <input
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              required
+            />
+          </label>
+          <label>
+            Correo
+            <input
+              type="email"
+              value={form.email}
+              onChange={(e) => setForm({ ...form, email: e.target.value })}
+              required
+              disabled={Boolean(editing)}
+            />
+          </label>
+          <label>
+            {editing ? 'Nueva contraseña (opcional)' : 'Contraseña temporal'}
+            <input
+              type="password"
+              minLength="10"
+              value={form.password}
+              onChange={(e) => setForm({ ...form, password: e.target.value })}
+              required={!editing}
+            />
+          </label>
+          <label>
+            Teléfono
+            <input
+              value={form.phone}
+              onChange={(e) => setForm({ ...form, phone: e.target.value })}
+            />
+          </label>
+          <label>
+            Rol
+            <select
+              value={form.role}
+              onChange={(e) => setForm({ ...form, role: e.target.value })}
+            >
+              <option value="BARBER">Barbero</option>
+              <option value="CLIENT">Cliente</option>
+              <option value="ADMIN">Administrador</option>
+            </select>
+          </label>
+          <button className="btn btn-primary btn-full">
+            {editing ? 'Guardar cambios' : 'Crear usuario'}
+          </button>
           {editing && (
             <button
               type="button"
@@ -886,30 +1550,58 @@ function UsersManager({ setNotice }) {
         </form>
         <div className="table-wrap panel-card">
           <table>
-            <thead><tr><th>Usuario</th><th>Correo</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr></thead>
+            <thead>
+              <tr>
+                <th>Usuario</th>
+                <th>Correo</th>
+                <th>Rol</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
             <tbody>
               {visibleItems.map((u) => (
                 <tr key={u.id}>
-                  <td><b>{u.name}</b><small>{u.phone}</small></td>
+                  <td>
+                    <b>{u.name}</b>
+                    <small>{u.phone}</small>
+                  </td>
                   <td>{u.email}</td>
                   <td>
-                    <select value={u.role} onChange={(e) => updateRole(u.id, e.target.value)}>
+                    <select
+                      value={u.role}
+                      onChange={(e) => updateRole(u.id, e.target.value)}
+                    >
                       <option value="ADMIN">Admin</option>
                       <option value="BARBER">Barbero</option>
                       <option value="CLIENT">Cliente</option>
                     </select>
                   </td>
                   <td>
-                    <button type="button" className={`status-button ${u.active ? 'enabled' : 'disabled'}`} onClick={() => toggle(u.id, u.active)}>
+                    <button
+                      type="button"
+                      className={`status-button ${u.active ? 'enabled' : 'disabled'}`}
+                      onClick={() => toggle(u.id, u.active)}
+                    >
                       {u.active ? 'Activo' : 'Desactivado'}
                     </button>
                   </td>
                   <td>
                     <div className="actions-cell">
-                      <button type="button" className="icon-btn" onClick={() => edit(u)} title="Editar usuario">
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        onClick={() => edit(u)}
+                        title="Editar usuario"
+                      >
                         <Pencil size={16} />
                       </button>
-                      <button type="button" className="icon-btn danger" onClick={() => removeUser(u, true)} title={`Eliminar ${u.role}`}>
+                      <button
+                        type="button"
+                        className="icon-btn danger"
+                        onClick={() => removeUser(u, true)}
+                        title={`Eliminar ${u.role}`}
+                      >
                         <Trash2 size={16} />
                       </button>
                     </div>
@@ -923,41 +1615,144 @@ function UsersManager({ setNotice }) {
     </>
   );
 }
+
 function Expenses({ setNotice }) {
   const [items, setItems] = useState([]);
-  const [form, setForm] = useState({ description: '', category: 'Operación', amount: '', eventName: '' });
-  async function load() { const r = await fetch('/api/expenses'); if (r.ok) { const d = await r.json(); setItems(d.expenses || []); } }
-  useEffect(() => { load(); }, []);
+  const [tick, setTick] = useState(0);
+  const [form, setForm] = useState({
+    description: '',
+    category: 'Operación',
+    amount: '',
+    eventName: '',
+  });
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/expenses', { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d || controller.signal.aborted) return;
+        setItems(d.expenses || []);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [tick]);
+
   async function save(e) {
     e.preventDefault();
-    const r = await fetch('/api/expenses', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...form, amount: Number(form.amount) }) });
+    const r = await fetch('/api/expenses', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...form, amount: Number(form.amount) }),
+    });
     const d = await r.json();
-    if (!r.ok) { setNotice(d.error || 'No se pudo registrar.'); return; }
-    setForm({ description: '', category: 'Operación', amount: '', eventName: '' }); setNotice('Egreso registrado.'); load();
+    if (!r.ok) {
+      setNotice(d.error || 'No se pudo registrar.');
+      return;
+    }
+    setForm({ description: '', category: 'Operación', amount: '', eventName: '' });
+    setNotice('Egreso registrado.');
+    setTick((t) => t + 1);
   }
-  async function del(id) { if (!confirm('¿Eliminar este egreso?')) return; await fetch(`/api/expenses/${id}`, { method: 'DELETE' }); load(); }
+
+  async function del(id) {
+    if (!window.confirm('¿Eliminar este egreso?')) return;
+    await fetch(`/api/expenses/${id}`, { method: 'DELETE' });
+    setTick((t) => t + 1);
+  }
+
   return (
     <>
-      <div className="section-headline"><div><h2>Control de egresos</h2><p className="muted">Registra alquiler, suministros, salarios, compras y otros gastos.</p></div></div>
+      <div className="section-headline">
+        <div>
+          <h2>Control de egresos</h2>
+          <p className="muted">Registra alquiler, suministros, salarios, compras y otros gastos.</p>
+        </div>
+      </div>
       <div className="management-layout">
         <form className="panel-card edit-form" onSubmit={save}>
           <h3>Registrar egreso</h3>
-          <label>Descripción<input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} required /></label>
-          <label>Categoría<select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>{['Operación', 'Alquiler', 'Salarios', 'Suministros', 'Marketing', 'Mantenimiento', 'Servicios básicos', 'Impuestos', 'Otros'].map((x) => <option key={x}>{x}</option>)}</select></label>
-          <label>Monto ($)<input type="number" min="0.01" step="0.01" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} required /></label>
-          <label>Festividad / evento (opcional)<input value={form.eventName} onChange={(e) => setForm({ ...form, eventName: e.target.value })} /></label>
+          <label>
+            Descripción
+            <input
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+              required
+            />
+          </label>
+          <label>
+            Categoría
+            <select
+              value={form.category}
+              onChange={(e) => setForm({ ...form, category: e.target.value })}
+            >
+              {[
+                'Operación',
+                'Alquiler',
+                'Salarios',
+                'Suministros',
+                'Marketing',
+                'Mantenimiento',
+                'Servicios básicos',
+                'Impuestos',
+                'Otros',
+              ].map((x) => (
+                <option key={x}>{x}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Monto ($)
+            <input
+              type="number"
+              min="0.01"
+              step="0.01"
+              value={form.amount}
+              onChange={(e) => setForm({ ...form, amount: e.target.value })}
+              required
+            />
+          </label>
+          <label>
+            Festividad / evento (opcional)
+            <input
+              value={form.eventName}
+              onChange={(e) => setForm({ ...form, eventName: e.target.value })}
+            />
+          </label>
           <button className="btn btn-primary btn-full">Guardar egreso</button>
         </form>
         <div className="table-wrap panel-card">
           <table>
-            <thead><tr><th>Fecha</th><th>Descripción</th><th>Evento</th><th>Monto</th><th></th></tr></thead>
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Descripción</th>
+                <th>Evento</th>
+                <th>Monto</th>
+                <th></th>
+              </tr>
+            </thead>
             <tbody>
               {items.map((x) => (
                 <tr key={x.id}>
                   <td>{new Date(x.incurredAt).toLocaleDateString('es-SV')}</td>
-                  <td>{x.description}<small>{x.category}</small></td>
-                  <td>{x.eventName || '—'}</td><td><b>{money(x.amount)}</b></td>
-                  <td><button type="button" className="icon-btn danger" onClick={() => del(x.id)}><Trash2 size={16} /></button></td>
+                  <td>
+                    {x.description}
+                    <small>{x.category}</small>
+                  </td>
+                  <td>{x.eventName || '—'}</td>
+                  <td>
+                    <b>{money(x.amount)}</b>
+                  </td>
+                  <td>
+                    <button
+                      type="button"
+                      className="icon-btn danger"
+                      onClick={() => del(x.id)}
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -971,29 +1766,94 @@ function Expenses({ setNotice }) {
 
 function Devices({ setNotice }) {
   const [items, setItems] = useState([]);
-  async function load() { const r = await fetch('/api/devices'); if (r.ok) { const d = await r.json(); setItems(d.devices || []); } }
-  useEffect(() => { load(); }, []);
-  async function toggle(d) { const r = await fetch(`/api/devices/${d.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trusted: !d.trusted }) }); if (!r.ok) setNotice('No se pudo cambiar el dispositivo.'); load(); }
-  async function del(d) { if (!confirm('¿Eliminar registro del dispositivo?')) return; await fetch(`/api/devices/${d.id}`, { method: 'DELETE' }); load(); }
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/devices', { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d || controller.signal.aborted) return;
+        setItems(d.devices || []);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [tick]);
+
+  async function toggle(d) {
+    const r = await fetch(`/api/devices/${d.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ trusted: !d.trusted }),
+    });
+    if (!r.ok) setNotice('No se pudo cambiar el dispositivo.');
+    setTick((t) => t + 1);
+  }
+
+  async function del(d) {
+    if (!window.confirm('¿Eliminar registro del dispositivo?')) return;
+    await fetch(`/api/devices/${d.id}`, { method: 'DELETE' });
+    setTick((t) => t + 1);
+  }
+
   return (
     <>
-      <div className="section-headline"><div><h2>Dispositivos y accesos</h2><p className="muted">Control de sesiones y equipos.</p></div></div>
+      <div className="section-headline">
+        <div>
+          <h2>Dispositivos y accesos</h2>
+          <p className="muted">Control de sesiones y equipos.</p>
+        </div>
+      </div>
       <div className="table-wrap panel-card">
         <table>
-          <thead><tr><th>Dispositivo</th><th>Cuenta</th><th>IP observada</th><th>Último acceso</th><th>Confianza</th><th></th></tr></thead>
+          <thead>
+            <tr>
+              <th>Dispositivo</th>
+              <th>Cuenta</th>
+              <th>IP observada</th>
+              <th>Último acceso</th>
+              <th>Confianza</th>
+              <th></th>
+            </tr>
+          </thead>
           <tbody>
             {items.map((d) => (
               <tr key={d.id}>
-                <td><b>{d.label}</b><small>{d.userAgent?.slice(0, 100)}</small></td>
-                <td>{d.user?.name || 'Visitante / sin cuenta'}<small>{d.user?.email || 'No autenticado'}</small></td>
-                <td>{d.ipAddress || 'No disponible'}</td><td>{fmtDate(d.lastSeen)}</td>
-                <td><button type="button" className={`status-button ${d.trusted ? 'enabled' : 'disabled'}`} onClick={() => toggle(d)}>{d.trusted ? 'Confiable' : 'No verificado'}</button></td>
-                <td><button type="button" className="icon-btn danger" onClick={() => del(d)}><Trash2 size={16} /></button></td>
+                <td>
+                  <b>{d.label}</b>
+                  <small>{d.userAgent?.slice(0, 100)}</small>
+                </td>
+                <td>
+                  {d.user?.name || 'Visitante / sin cuenta'}
+                  <small>{d.user?.email || 'No autenticado'}</small>
+                </td>
+                <td>{d.ipAddress || 'No disponible'}</td>
+                <td>{fmtDate(d.lastSeen)}</td>
+                <td>
+                  <button
+                    type="button"
+                    className={`status-button ${d.trusted ? 'enabled' : 'disabled'}`}
+                    onClick={() => toggle(d)}
+                  >
+                    {d.trusted ? 'Confiable' : 'No verificado'}
+                  </button>
+                </td>
+                <td>
+                  <button
+                    type="button"
+                    className="icon-btn danger"
+                    onClick={() => del(d)}
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
-        {!items.length && <div className="empty-state">Todavía no hay dispositivos registrados.</div>}
+        {!items.length && (
+          <div className="empty-state">Todavía no hay dispositivos registrados.</div>
+        )}
       </div>
     </>
   );
@@ -1001,62 +1861,141 @@ function Devices({ setNotice }) {
 
 function PaymentSettings({ setNotice }) {
   const [config, setConfig] = useState({ configured: false, enabled: false, source: '' });
+  const [tick, setTick] = useState(0);
   const [clientId, setClientId] = useState('');
   const [clientSecret, setClientSecret] = useState('');
   const [enabled, setEnabled] = useState(false);
   const [saving, setSaving] = useState(false);
-  async function load() { const r = await fetch('/api/settings/payments'); const d = await r.json(); if (r.ok) { setConfig(d); setEnabled(d.enabled); } }
-  useEffect(() => { load(); }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/settings/payments', { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d || controller.signal.aborted) return;
+        setConfig(d);
+        setEnabled(Boolean(d.enabled));
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [tick]);
+
   async function save(e) {
-    e.preventDefault(); setSaving(true); setNotice('');
+    e.preventDefault();
+    setSaving(true);
+    setNotice('');
     try {
       const body = { enabled };
       if (clientId.trim()) body.clientId = clientId.trim();
       if (clientSecret.trim()) body.clientSecret = clientSecret.trim();
-      const r = await fetch('/api/settings/payments', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const r = await fetch('/api/settings/payments', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || 'No se pudo guardar.');
-      setClientId(''); setClientSecret(''); setNotice('Configuración de Wompi guardada y validada.'); load();
+      setClientId('');
+      setClientSecret('');
+      setNotice('Configuración de Wompi guardada y validada.');
+      setTick((t) => t + 1);
     } catch (err) {
       setNotice(err.message || 'Error al guardar la pasarela.');
     } finally {
       setSaving(false);
     }
   }
+
   return (
     <form className="panel-card edit-form" style={{ maxWidth: 520 }} onSubmit={save}>
       <h3>Pasarela de pago (Wompi)</h3>
       <p className="muted">Estado: {config.configured ? 'Configurada' : 'Pendiente'}</p>
-      <label className="toggle-line"><input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /> Habilitar pagos en línea</label>
-      <label>Client ID<input value={clientId} onChange={(e) => setClientId(e.target.value)} placeholder="Dejar vacío para conservar" /></label>
-      <label>Client Secret<input type="password" value={clientSecret} onChange={(e) => setClientSecret(e.target.value)} placeholder="Dejar vacío para conservar" /></label>
-      <button className="btn btn-primary" disabled={saving}>{saving ? 'Guardando…' : 'Guardar configuración'}</button>
+      <label className="toggle-line">
+        <input
+          type="checkbox"
+          checked={enabled}
+          onChange={(e) => setEnabled(e.target.checked)}
+        />{' '}
+        Habilitar pagos en línea
+      </label>
+      <label>
+        Client ID
+        <input
+          value={clientId}
+          onChange={(e) => setClientId(e.target.value)}
+          placeholder="Dejar vacío para conservar"
+        />
+      </label>
+      <label>
+        Client Secret
+        <input
+          type="password"
+          value={clientSecret}
+          onChange={(e) => setClientSecret(e.target.value)}
+          placeholder="Dejar vacío para conservar"
+        />
+      </label>
+      <button className="btn btn-primary" disabled={saving}>
+        {saving ? 'Guardando…' : 'Guardar configuración'}
+      </button>
     </form>
   );
 }
 
 function EventManager({ setNotice }) {
   const [events, setEvents] = useState([]);
+  const [tick, setTick] = useState(0);
   const [name, setName] = useState('');
-  async function load() { const r = await fetch('/api/events'); if (r.ok) { const d = await r.json(); setEvents(d.events || []); } }
-  useEffect(() => { load(); }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/events', { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d || controller.signal.aborted) return;
+        setEvents(d.events || []);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [tick]);
+
   async function create(e) {
-    e.preventDefault(); if (!name.trim()) return;
-    const r = await fetch('/api/events', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name.trim() }) });
+    e.preventDefault();
+    if (!name.trim()) return;
+    const r = await fetch('/api/events', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: name.trim() }),
+    });
     const d = await r.json();
-    if (!r.ok) { setNotice(d.error || 'No se pudo crear.'); return; }
-    setName(''); setNotice('Festividad creada.'); load();
+    if (!r.ok) {
+      setNotice(d.error || 'No se pudo crear.');
+      return;
+    }
+    setName('');
+    setNotice('Festividad creada.');
+    setTick((t) => t + 1);
   }
+
   return (
     <div className="panel-card" style={{ maxWidth: 640 }}>
       <h3>Festividades y eventos</h3>
       <form className="inline-form" onSubmit={create} style={{ marginTop: 12, marginBottom: 16 }}>
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ej. Navidad, Independencia…" required />
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Ej. Navidad, Independencia…"
+          required
+        />
         <button className="btn btn-primary">Agregar</button>
       </form>
       <div className="event-list">
         {events.map((ev) => (
-          <div className="event-row" key={ev.id || ev.name}><div><b>{ev.name}</b></div></div>
+          <div className="event-row" key={ev.id || ev.name}>
+            <div>
+              <b>{ev.name}</b>
+            </div>
+          </div>
         ))}
         {!events.length && <div className="empty-state">No hay eventos registrados.</div>}
       </div>
