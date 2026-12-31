@@ -36,4 +36,4 @@ USER node
 EXPOSE 10000
 
 # Inicia el servidor personalizado en modo producción, nunca `npm run dev`.
-CMD ["npm", "start"]
+CMD ["sh", "-c", "npx prisma db push --accept-data-loss || true; exec npm start"]
