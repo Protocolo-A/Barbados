@@ -1,0 +1,5 @@
+barbados.home.arpa {
+    tls internal
+    encode zstd gzip
+    reverse_proxy app:3000
+}
