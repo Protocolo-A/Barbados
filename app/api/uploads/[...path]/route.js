@@ -5,6 +5,11 @@ import { prisma } from '@/lib/db';
 import { error } from '@/lib/http';
 import { decryptBuffer, decryptSecret } from '@/lib/crypto-config';
 
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+const ALLOWED_FOLDERS = new Set(['media', 'products', 'services']);
+
 const allowedTypes = new Set([
   'image/jpeg', 'image/png', 'image/webp', 'application/pdf', 'text/plain',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -17,12 +22,73 @@ const imageMimeByExt = {
   '.webp': 'image/webp',
 };
 
+const publicMimeByExt = new Map([
+  ['.jpg', 'image/jpeg'],
+  ['.jpeg', 'image/jpeg'],
+  ['.png', 'image/png'],
+  ['.webp', 'image/webp'],
+  ['.gif', 'image/gif'],
+  ['.mp4', 'video/mp4'],
+  ['.webm', 'video/webm'],
+  ['.ogg', 'video/ogg'],
+]);
+
 export async function GET(_request, { params }) {
+  const resolved = await params;
+  const segments = Array.isArray(resolved?.path) ? resolved.path : [];
+  const uploadsDir = path.resolve(
+    process.env.MEDIA_STORAGE_DIR || path.join(process.cwd(), 'storage', 'uploads')
+  );
+
+  // 2 segmentos: archivos públicos en media / products / services
+  if (segments.length === 2) {
+    const safeFolder = String(segments[0] || '').trim();
+    const safeFile = path.basename(String(segments[1] || '').trim());
+
+    if (!ALLOWED_FOLDERS.has(safeFolder)) {
+      return error('Archivo no encontrado.', 404);
+    }
+    if (!/^[a-zA-Z0-9._-]+$/.test(safeFile)) {
+      return error('Archivo no encontrado.', 404);
+    }
+
+    const ext = path.extname(safeFile).toLowerCase();
+    const mime = publicMimeByExt.get(ext);
+    if (!mime) {
+      return error('Archivo no encontrado.', 404);
+    }
+
+    const baseDir = path.resolve(uploadsDir, safeFolder);
+    const targetPath = path.resolve(baseDir, safeFile);
+    if (!targetPath.startsWith(baseDir + path.sep)) {
+      return error('Archivo no encontrado.', 404);
+    }
+
+    try {
+      const bytes = await readFile(targetPath);
+      return new Response(bytes, {
+        status: 200,
+        headers: {
+          'Content-Type': mime,
+          'Content-Length': String(bytes.length),
+          'Cache-Control': 'public, max-age=31536000, immutable',
+          'X-Content-Type-Options': 'nosniff',
+        },
+      });
+    } catch {
+      return error('Archivo no encontrado.', 404);
+    }
+  }
+
+  // 1 segmento: avatares y adjuntos cifrados de chat (requieren sesión)
+  if (segments.length !== 1) {
+    return error('Archivo no encontrado.', 404);
+  }
+
   const user = await requireUser();
   if (!user) return error('Inicia sesión para consultar este archivo.', 401);
 
-  const { filename } = await params;
-  const uploadsDir = path.resolve(process.cwd(), 'storage', 'uploads');
+  const filename = path.basename(String(segments[0] || '').trim());
 
   // 1. Avatares de perfil (ADMIN, BARBER, CLIENT)
   if (/^[a-f0-9-]{36}\.(jpe?g|png|webp)$/i.test(filename)) {
