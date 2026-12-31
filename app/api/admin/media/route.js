@@ -6,6 +6,7 @@ import { requireUser } from '@/lib/auth';
 import { json, error, sameOrigin } from '@/lib/http';
 
 export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
 
 const SLOTS = new Set([
   'home_hero',
@@ -29,6 +30,21 @@ const ALLOWED_MIME = new Map([
 ]);
 
 const MAX_BYTES = Number(process.env.MEDIA_MAX_MB || 100) * 1024 * 1024;
+const UPLOAD_ROOT =
+  process.env.MEDIA_STORAGE_DIR || path.join(process.cwd(), 'storage', 'uploads');
+
+function createEmptyMedia() {
+  return {
+    home_hero: '',
+    store_barber_hero: '',
+    store_fashion_hero: '',
+    services_hero: '',
+    home_card_services: '',
+    home_card_barber: '',
+    home_card_fashion: '',
+    home_booking_banner: '',
+  };
+}
 
 async function requireAdmin() {
   const user = await requireUser();
@@ -52,19 +68,10 @@ async function readAllSlots() {
   const rows = await prisma.$queryRawUnsafe(
     `SELECT "slot", "url", "kind" FROM "SiteMedia"`
   );
-  const media = {
-    home_hero: '',
-    store_barber_hero: '',
-    store_fashion_hero: '',
-    services_hero: '',
-    home_card_services: '',
-    home_card_barber: '',
-    home_card_fashion: '',
-    home_booking_banner: '',
-  };
+  const media = createEmptyMedia();
   for (const row of rows || []) {
     if (SLOTS.has(row.slot)) {
-      media[row.slot] = row.url || '';
+      media[row.slot] = String(row.url || '').trim();
     }
   }
   return media;
@@ -99,14 +106,26 @@ function isVideoExt(ext) {
   return ext === '.mp4' || ext === '.webm' || ext === '.ogg';
 }
 
-async function saveBufferToPublic(buffer, folder, baseName, ext) {
+function withCacheBust(url, stamp) {
+  const sep = url.includes('?') ? '&' : '?';
+  return `${url}${sep}v=${stamp}`;
+}
+
+async function saveUploadedBuffer(buffer, folder, baseName, ext) {
   const safeFolder =
     folder === 'products' ? 'products' : folder === 'services' ? 'services' : 'media';
-  const dir = path.join(process.cwd(), 'public', safeFolder);
+  const dir = path.join(UPLOAD_ROOT, safeFolder);
   await mkdir(dir, { recursive: true });
-  const fileName = `${baseName}${ext}`;
+
+  const stamp = Date.now();
+  const suffix = crypto.randomBytes(3).toString('hex');
+  const fileName = `${baseName}-${stamp}-${suffix}${ext}`;
   await writeFile(path.join(dir, fileName), buffer);
-  return `/${safeFolder}/${fileName}`;
+
+  return {
+    url: `/api/uploads/${safeFolder}/${fileName}`,
+    versionedUrl: withCacheBust(`/api/uploads/${safeFolder}/${fileName}`, stamp),
+  };
 }
 
 export async function GET() {
@@ -115,7 +134,7 @@ export async function GET() {
 
   try {
     const media = await readAllSlots();
-    return json({ media });
+    return json({ media }, 200, { 'Cache-Control': 'no-store' });
   } catch (err) {
     console.error('GET /api/admin/media error:', err);
     return error('No se pudo leer la multimedia.', 500);
@@ -158,13 +177,14 @@ export async function POST(request) {
         slot && SLOTS.has(slot)
           ? slot
           : `${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
-      const url = await saveBufferToPublic(buffer, folder, baseName, ext);
+
+      const { url, versionedUrl } = await saveUploadedBuffer(buffer, folder, baseName, ext);
 
       if (slot && SLOTS.has(slot)) {
-        await upsertSlot(slot, url, kind);
+        await upsertSlot(slot, versionedUrl, kind);
       }
 
-      return json({ url, kind, slot: slot || null }, 201);
+      return json({ url: versionedUrl, rawUrl: url, kind, slot: slot || null }, 201);
     }
 
     const body = await request.json().catch(() => null);
@@ -180,10 +200,11 @@ export async function POST(request) {
       if (slot && SLOTS.has(slot) && slot !== 'home_hero' && kind === 'video') {
         return error('Este espacio solo acepta imágenes.', 422);
       }
+      const savedUrl = slot && SLOTS.has(slot) ? withCacheBust(rawUrl, Date.now()) : rawUrl;
       if (slot && SLOTS.has(slot)) {
-        await upsertSlot(slot, rawUrl, kind);
+        await upsertSlot(slot, savedUrl, kind);
       }
-      return json({ url: rawUrl, kind, slot: slot || null });
+      return json({ url: savedUrl, kind, slot: slot || null });
     }
 
     let parsed;
@@ -218,7 +239,8 @@ export async function POST(request) {
               slot && SLOTS.has(slot)
                 ? slot
                 : `${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
-            finalUrl = await saveBufferToPublic(buf, 'media', baseName, ext);
+            const saved = await saveUploadedBuffer(buf, 'media', baseName, ext);
+            finalUrl = saved.versionedUrl;
           }
         }
       }
@@ -240,4 +262,3 @@ export async function POST(request) {
     return error('No se pudo guardar el recurso.', 500);
   }
 }
-
