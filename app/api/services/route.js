@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { prisma } from '@/lib/db';
-import { requireUser, audit } from '@/lib/auth';
+import { requireUser } from '@/lib/auth';
 import { json, error, sameOrigin } from '@/lib/http';
 
 export const runtime = 'nodejs';
@@ -66,7 +66,6 @@ export async function POST(request) {
   };
 
   const service = await prisma.service.create({ data });
-  await audit(request, user.id, 'CREATE', 'Service', service.id);
   return json({ service }, 201);
 }
 
@@ -95,7 +94,6 @@ export async function PUT(request) {
     where: { id: parsed.data.id },
     data,
   });
-  await audit(request, user.id, 'UPDATE', 'Service', service.id);
   return json({ service });
 }
 
