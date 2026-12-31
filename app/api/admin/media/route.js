@@ -12,6 +12,10 @@ const SLOTS = new Set([
   'store_barber_hero',
   'store_fashion_hero',
   'services_hero',
+  'home_card_services',
+  'home_card_barber',
+  'home_card_fashion',
+  'home_booking_banner',
 ]);
 
 const ALLOWED_MIME = new Map([
@@ -53,6 +57,10 @@ async function readAllSlots() {
     store_barber_hero: '',
     store_fashion_hero: '',
     services_hero: '',
+    home_card_services: '',
+    home_card_barber: '',
+    home_card_fashion: '',
+    home_booking_banner: '',
   };
   for (const row of rows || []) {
     if (SLOTS.has(row.slot)) {
@@ -232,3 +240,4 @@ export async function POST(request) {
     return error('No se pudo guardar el recurso.', 500);
   }
 }
+

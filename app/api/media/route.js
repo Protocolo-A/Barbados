@@ -8,6 +8,10 @@ const DEFAULT_MEDIA = {
   store_barber_hero: '',
   store_fashion_hero: '',
   services_hero: '',
+  home_card_services: '',
+  home_card_barber: '',
+  home_card_fashion: '',
+  home_booking_banner: '',
 };
 
 export async function GET() {
@@ -27,3 +31,4 @@ export async function GET() {
     return error('No se pudo cargar la multimedia.', 500);
   }
 }
+
