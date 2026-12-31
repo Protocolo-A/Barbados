@@ -6,16 +6,62 @@ import { json, error, sameOrigin } from '@/lib/http';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const imageUrlSchema = z
+const singleMediaUrlSchema = z
   .string()
   .trim()
   .max(500)
   .refine(
     (v) => v === '' || v.startsWith('/') || /^https?:\/\//i.test(v),
     'URL de imagen inválida.'
-  )
+  );
+
+const imageUrlSchema = singleMediaUrlSchema.optional().nullable();
+
+const galleryUrlsSchema = z
+  .union([
+    z.array(singleMediaUrlSchema).max(12),
+    z.string().max(4000),
+  ])
   .optional()
   .nullable();
+
+function parseGalleryInput(input) {
+  if (!input) return [];
+  if (Array.isArray(input)) {
+    return input.map((v) => String(v || '').trim()).filter(Boolean);
+  }
+  if (typeof input === 'string') {
+    return input
+      .split(/[\n,]+/)
+      .map((v) => v.trim())
+      .filter(Boolean);
+  }
+  return [];
+}
+
+function normalizeMedia({ imageUrl, galleryUrls, fallbackGallery = [] }) {
+  const cleanImg = typeof imageUrl === 'string' ? imageUrl.trim() : '';
+  const rawGallery =
+    galleryUrls !== undefined ? parseGalleryInput(galleryUrls) : [...fallbackGallery];
+
+  const validGallery = rawGallery.filter(
+    (v) => v.startsWith('/') || /^https?:\/\//i.test(v)
+  );
+
+  const merged = [];
+  if (cleanImg) merged.push(cleanImg);
+  for (const url of validGallery) {
+    if (!merged.includes(url)) merged.push(url);
+  }
+
+  const finalGallery = merged.slice(0, 12);
+  const finalImageUrl = cleanImg || finalGallery[0] || null;
+
+  return {
+    imageUrl: finalImageUrl,
+    galleryUrls: finalGallery,
+  };
+}
 
 const createSchema = z.object({
   name: z.string().trim().min(2).max(120),
@@ -24,6 +70,7 @@ const createSchema = z.object({
   durationMin: z.coerce.number().int().min(5).max(480),
   active: z.boolean().optional(),
   imageUrl: imageUrlSchema,
+  galleryUrls: galleryUrlsSchema,
 });
 
 const updateSchema = z.object({
@@ -34,7 +81,21 @@ const updateSchema = z.object({
   durationMin: z.coerce.number().int().min(5).max(480).optional(),
   active: z.boolean().optional(),
   imageUrl: imageUrlSchema,
+  galleryUrls: galleryUrlsSchema,
 });
+
+function serializeService(service) {
+  const gallery =
+    Array.isArray(service.galleryUrls) && service.galleryUrls.length > 0
+      ? service.galleryUrls
+      : service.imageUrl
+        ? [service.imageUrl]
+        : [];
+  return {
+    ...service,
+    galleryUrls: gallery,
+  };
+}
 
 export async function GET() {
   try {
@@ -42,7 +103,11 @@ export async function GET() {
       where: { active: true },
       orderBy: { name: 'asc' },
     });
-    return json({ services }, 200, { 'Cache-Control': 'no-store' });
+    return json(
+      { services: services.map(serializeService) },
+      200,
+      { 'Cache-Control': 'no-store' }
+    );
   } catch (err) {
     console.error('GET /api/services error:', err);
     return error('No se pudieron cargar los servicios.', 500);
@@ -58,7 +123,11 @@ export async function POST(request) {
   if (!parsed.success) return error('Datos de servicio inválidos.', 422);
 
   try {
-    const cleanImg = typeof parsed.data.imageUrl === 'string' ? parsed.data.imageUrl.trim() : '';
+    const { imageUrl, galleryUrls } = normalizeMedia({
+      imageUrl: parsed.data.imageUrl,
+      galleryUrls: parsed.data.galleryUrls,
+    });
+
     const service = await prisma.service.create({
       data: {
         name: parsed.data.name,
@@ -66,10 +135,11 @@ export async function POST(request) {
         price: parsed.data.price,
         durationMin: parsed.data.durationMin,
         active: parsed.data.active ?? true,
-        imageUrl: cleanImg || null,
+        imageUrl,
+        galleryUrls,
       },
     });
-    return json({ service }, 201);
+    return json({ service: serializeService(service) }, 201);
   } catch (err) {
     console.error('POST /api/services error:', err);
     return error('No se pudo crear el servicio.', 500);
@@ -93,9 +163,17 @@ export async function PUT(request) {
   if (parsed.data.price !== undefined) data.price = parsed.data.price;
   if (parsed.data.durationMin !== undefined) data.durationMin = parsed.data.durationMin;
   if (parsed.data.active !== undefined) data.active = parsed.data.active;
-  if (parsed.data.imageUrl !== undefined) {
-    const cleanImg = typeof parsed.data.imageUrl === 'string' ? parsed.data.imageUrl.trim() : '';
-    data.imageUrl = cleanImg || null;
+
+  if (parsed.data.imageUrl !== undefined || parsed.data.galleryUrls !== undefined) {
+    const currentGallery = Array.isArray(existing.galleryUrls) ? existing.galleryUrls : [];
+    const normalized = normalizeMedia({
+      imageUrl:
+        parsed.data.imageUrl !== undefined ? parsed.data.imageUrl : existing.imageUrl,
+      galleryUrls:
+        parsed.data.galleryUrls !== undefined ? parsed.data.galleryUrls : currentGallery,
+    });
+    data.imageUrl = normalized.imageUrl;
+    data.galleryUrls = normalized.galleryUrls;
   }
 
   try {
@@ -103,7 +181,7 @@ export async function PUT(request) {
       where: { id: parsed.data.id },
       data,
     });
-    return json({ service });
+    return json({ service: serializeService(service) });
   } catch (err) {
     console.error('PUT /api/services error:', err);
     return error('No se pudo actualizar el servicio.', 500);

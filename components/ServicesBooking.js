@@ -12,10 +12,29 @@ function normalizeImageUrl(url) {
   return '';
 }
 
+function getServiceGallery(service) {
+  const rawList =
+    Array.isArray(service?.galleryUrls) && service.galleryUrls.length > 0
+      ? service.galleryUrls
+      : service?.imageUrl
+        ? [service.imageUrl]
+        : [];
+
+  const clean = [];
+  for (const item of rawList) {
+    const normalized = normalizeImageUrl(item);
+    if (normalized && !clean.includes(normalized)) {
+      clean.push(normalized);
+    }
+  }
+  return clean;
+}
+
 export default function ServicesBooking() {
   const [services, setServices] = useState([]);
   const [barbers, setBarbers] = useState([]);
   const [broken, setBroken] = useState({});
+  const [activeSlide, setActiveSlide] = useState({});
   const [form, setForm] = useState({ serviceId: '', barberId: '', date: '', time: '10:00' });
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -65,6 +84,12 @@ export default function ServicesBooking() {
     }
   }
 
+  function setSlide(serviceId, index, total) {
+    if (!total) return;
+    const wrapped = ((index % total) + total) % total;
+    setActiveSlide((prev) => ({ ...prev, [serviceId]: wrapped }));
+  }
+
   return (
     <div className="container section">
       <div className="section-heading">
@@ -78,8 +103,14 @@ export default function ServicesBooking() {
       <div className="booking-layout">
         <div className="service-grid">
           {services.map((s) => {
-            const src = normalizeImageUrl(s.imageUrl);
-            const showPhoto = Boolean(src) && !broken[s.id];
+            const gallery = getServiceGallery(s);
+            const validGallery = gallery.filter((url) => !broken[`${s.id}::${url}`]);
+            const currentIdx = Math.min(
+              activeSlide[s.id] || 0,
+              Math.max(validGallery.length - 1, 0)
+            );
+            const src = validGallery[currentIdx] || '';
+            const showPhoto = Boolean(src);
 
             return (
               <article
@@ -88,30 +119,94 @@ export default function ServicesBooking() {
                 onClick={() => setForm((f) => ({ ...f, serviceId: s.id }))}
               >
                 {showPhoto ? (
-                  <div
-                    className="service-photo-box"
-                    style={{
-                      width: '100%',
-                      height: 132,
-                      borderRadius: 10,
-                      overflow: 'hidden',
-                      marginBottom: 10,
-                      background: 'rgba(0,0,0,0.04)',
-                    }}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={src}
-                      alt={s.name}
+                  <div className="service-gallery-wrap" style={{ marginBottom: 10 }}>
+                    <div
+                      className="service-photo-box service-media-frame"
                       style={{
+                        position: 'relative',
                         width: '100%',
-                        height: '100%',
-                        objectFit: 'cover',
-                        objectPosition: 'center',
-                        display: 'block',
+                        aspectRatio: '4 / 3',
+                        borderRadius: 10,
+                        overflow: 'hidden',
+                        background: '#f4f1ea',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
                       }}
-                      onError={() => setBroken((prev) => ({ ...prev, [s.id]: true }))}
-                    />
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={src}
+                        alt={`${s.name} - vista ${currentIdx + 1}`}
+                        className="service-gallery-img"
+                        style={{
+                          width: '100%',
+                          height: '100%',
+                          objectFit: 'contain',
+                          objectPosition: 'center',
+                          display: 'block',
+                        }}
+                        onError={() =>
+                          setBroken((prev) => ({ ...prev, [`${s.id}::${src}`]: true }))
+                        }
+                      />
+
+                      {validGallery.length > 1 && (
+                        <>
+                          <button
+                            type="button"
+                            className="service-gallery-nav prev"
+                            aria-label="Vista anterior del corte"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSlide(s.id, currentIdx - 1, validGallery.length);
+                            }}
+                          >
+                            ‹
+                          </button>
+                          <button
+                            type="button"
+                            className="service-gallery-nav next"
+                            aria-label="Siguiente vista del corte"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSlide(s.id, currentIdx + 1, validGallery.length);
+                            }}
+                          >
+                            ›
+                          </button>
+                          <span className="service-gallery-counter">
+                            {currentIdx + 1}/{validGallery.length}
+                          </span>
+                        </>
+                      )}
+                    </div>
+
+                    {validGallery.length > 1 && (
+                      <div className="service-thumbs" role="group" aria-label={`Vistas de ${s.name}`}>
+                        {validGallery.map((url, idx) => (
+                          <button
+                            key={`${url}-${idx}`}
+                            type="button"
+                            aria-pressed={idx === currentIdx}
+                            className={`service-thumb ${idx === currentIdx ? 'active' : ''}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSlide(s.id, idx, validGallery.length);
+                            }}
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={url}
+                              alt={`${s.name} miniatura ${idx + 1}`}
+                              onError={() =>
+                                setBroken((prev) => ({ ...prev, [`${s.id}::${url}`]: true }))
+                              }
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <span className="service-icon">
