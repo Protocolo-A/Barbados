@@ -5,6 +5,13 @@ import { Clock3, Scissors } from 'lucide-react';
 const money = (v) =>
   new Intl.NumberFormat('es-SV', { style: 'currency', currency: 'USD' }).format(Number(v || 0));
 
+function normalizeImageUrl(url) {
+  const raw = String(url || '').trim();
+  if (!raw) return '';
+  if (raw.startsWith('/') || /^https?:\/\//i.test(raw)) return raw;
+  return '';
+}
+
 export default function ServicesBooking() {
   const [services, setServices] = useState([]);
   const [barbers, setBarbers] = useState([]);
@@ -19,9 +26,9 @@ export default function ServicesBooking() {
       fetch('/api/barbers', { cache: 'no-store' }).then((r) => r.json()),
     ])
       .then(([s, b]) => {
-        const list = s.services || [];
+        const list = Array.isArray(s?.services) ? s.services : [];
         setServices(list);
-        setBarbers(b.barbers || []);
+        setBarbers(Array.isArray(b?.barbers) ? b.barbers : []);
         if (list.length) {
           setForm((f) => ({ ...f, serviceId: f.serviceId || list[0].id }));
         }
@@ -71,44 +78,49 @@ export default function ServicesBooking() {
       <div className="booking-layout">
         <div className="service-grid">
           {services.map((s) => {
-            const hasPhoto = Boolean(s.imageUrl) && !brokenImages[s.id];
+            const imgSrc = normalizeImageUrl(s.imageUrl);
+            const hasPhoto = Boolean(imgSrc) && !brokenImages[s.id];
+
             return (
               <article
                 className={`service-card ${form.serviceId === s.id ? 'selected' : ''}`}
                 key={s.id}
                 onClick={() => setForm((f) => ({ ...f, serviceId: s.id }))}
               >
-                <div className="service-card-top" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  {hasPhoto ? (
-                    <span
-                      className="service-icon service-photo"
+                {hasPhoto ? (
+                  <div
+                    className="service-media"
+                    style={{
+                      width: '100%',
+                      height: 132,
+                      borderRadius: 12,
+                      overflow: 'hidden',
+                      marginBottom: 12,
+                      background: 'rgba(0,0,0,0.04)',
+                    }}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={imgSrc}
+                      alt={s.name}
                       style={{
-                        width: 44,
-                        height: 44,
-                        borderRadius: 10,
-                        overflow: 'hidden',
-                        flexShrink: 0,
-                        padding: 0,
-                        display: 'inline-flex',
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'cover',
+                        objectPosition: 'center',
+                        display: 'block',
                       }}
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={s.imageUrl}
-                        alt={s.name}
-                        style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                        onError={() => setBrokenImages((prev) => ({ ...prev, [s.id]: true }))}
-                      />
-                    </span>
-                  ) : (
-                    <span className="service-icon" style={{ flexShrink: 0 }}>
-                      <Scissors />
-                    </span>
-                  )}
-                  <h3 style={{ margin: 0 }}>{s.name}</h3>
-                </div>
+                      onError={() => setBrokenImages((prev) => ({ ...prev, [s.id]: true }))}
+                    />
+                  </div>
+                ) : (
+                  <span className="service-icon">
+                    <Scissors />
+                  </span>
+                )}
 
-                <p>{s.description}</p>
+                <h3>{s.name}</h3>
+                {s.description ? <p>{s.description}</p> : null}
 
                 <div className="row-between">
                   <strong>{money(s.price)}</strong>
