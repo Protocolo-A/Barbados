@@ -2,6 +2,7 @@
 import { json, error } from '@/lib/http';
 
 export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
 
 const DEFAULT_MEDIA = {
   home_hero: '',
@@ -20,15 +21,24 @@ export async function GET() {
       `SELECT "slot", "url", "kind" FROM "SiteMedia"`
     );
     const media = { ...DEFAULT_MEDIA };
+    const mediaMeta = {};
+
     for (const row of rows || []) {
       if (row.slot in media) {
-        media[row.slot] = row.url || '';
+        const cleanUrl = (row.url || '').trim();
+        media[row.slot] = cleanUrl;
+        mediaMeta[row.slot] = {
+          url: cleanUrl,
+          kind: row.kind || 'image',
+        };
       }
     }
-    return json({ media }, 200, { 'Cache-Control': 'no-store' });
+
+    return json({ media, mediaMeta }, 200, {
+      'Cache-Control': 'no-store, no-cache, must-revalidate',
+    });
   } catch (err) {
     console.error('GET /api/media error:', err);
     return error('No se pudo cargar la multimedia.', 500);
   }
 }
-
