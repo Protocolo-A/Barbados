@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 import { useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
 import { Paperclip, Send, Trash2, MessageCircle, X, FileText, Image as ImageIcon } from 'lucide-react';
@@ -39,7 +39,7 @@ export default function ChatPanel({ user }) {
         }
       }
     } catch {
-      setError('Sin conexión con el servidor.');
+      setError('Sin conexiÃ³n con el servidor.');
     }
   }
 
@@ -54,9 +54,26 @@ export default function ChatPanel({ user }) {
       setError('No se pudieron cargar los mensajes.');
     }
   }
+  function beep() {
+    try {
+      const C = window.AudioContext || window.webkitAudioContext;
+      const c = new C();
+      const o = c.createOscillator();
+      const g = c.createGain();
+      o.connect(g);
+      g.connect(c.destination);
+      o.frequency.value = 740;
+      g.gain.value = 0.045;
+      o.start();
+      o.stop(c.currentTime + 0.12);
+      if (c.state === 'suspended') c.resume();
+    } catch {}
+  }
+
 
   useEffect(() => {
-    loadRooms(true);
+    let active = true;
+    Promise.resolve().then(() => { if (active) loadRooms(true); });
     if (user.role === 'CLIENT') {
       fetch('/api/barbers')
         .then((r) => readJsonSafe(r))
@@ -75,13 +92,14 @@ export default function ChatPanel({ user }) {
     s.on('chat:deleted', ({ messageId }) =>
       setMessages((old) => old.filter((m) => m.id !== messageId))
     );
-    return () => s.disconnect();
-  }, []);
+    return () => { active = false; s.disconnect(); };
+  }, [user?.role]);
 
   useEffect(() => {
     roomIdRef.current = room?.id || null;
     if (room?.id) {
-      loadMessages(room.id);
+      const targetRoomId = room.id;
+      queueMicrotask(() => { if (roomIdRef.current === targetRoomId) loadMessages(targetRoomId); });
       socketRef.current?.emit('room:join', room.id);
     }
   }, [room?.id]);
@@ -89,22 +107,6 @@ export default function ChatPanel({ user }) {
   useEffect(() => {
     bottom.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
-
-  function beep() {
-    try {
-      const C = window.AudioContext || window.webkitAudioContext;
-      const c = new C();
-      const o = c.createOscillator();
-      const g = c.createGain();
-      o.connect(g);
-      g.connect(c.destination);
-      o.frequency.value = 740;
-      g.gain.value = 0.045;
-      o.start();
-      o.stop(c.currentTime + 0.12);
-      if (c.state === 'suspended') c.resume();
-    } catch {}
-  }
 
   async function openRoom() {
     setError('');
@@ -130,7 +132,7 @@ export default function ChatPanel({ user }) {
       await loadMessages(openedRoom.id);
       socketRef.current?.emit('room:join', openedRoom.id);
     } catch {
-      setError('Sin conexión con el servidor.');
+      setError('Sin conexiÃ³n con el servidor.');
     }
   }
 
@@ -160,7 +162,7 @@ export default function ChatPanel({ user }) {
       );
       setText('');
     } catch (e) {
-      setError(e.message || 'Sin conexión con el servidor.');
+      setError(e.message || 'Sin conexiÃ³n con el servidor.');
     } finally {
       setSending(false);
     }
@@ -172,7 +174,7 @@ export default function ChatPanel({ user }) {
   }
 
   async function clear() {
-    if (!room || !confirm('¿Limpiar el historial visible de esta conversación?')) return;
+    if (!room || !confirm('Â¿Limpiar el historial visible de esta conversaciÃ³n?')) return;
     setError('');
     try {
       const r = await fetch(`/api/chats/${room.id}/clear`, { method: 'DELETE' });
@@ -184,12 +186,12 @@ export default function ChatPanel({ user }) {
         setError(d?.error || 'No se pudo limpiar el chat.');
       }
     } catch {
-      setError('Sin conexión con el servidor.');
+      setError('Sin conexiÃ³n con el servidor.');
     }
   }
 
   async function deleteRoom(targetId = room?.id) {
-    if (!targetId || !confirm('¿Eliminar definitivamente esta conversación?')) return;
+    if (!targetId || !confirm('Â¿Eliminar definitivamente esta conversaciÃ³n?')) return;
     setError('');
     try {
       const r = await fetch(`/api/chats/${targetId}`, { method: 'DELETE' });
@@ -203,19 +205,19 @@ export default function ChatPanel({ user }) {
         await loadRooms();
       } else {
         const d = await readJsonSafe(r);
-        setError(d?.error || 'No se pudo eliminar la conversación.');
+        setError(d?.error || 'No se pudo eliminar la conversaciÃ³n.');
       }
     } catch {
-      setError('Sin conexión con el servidor.');
+      setError('Sin conexiÃ³n con el servidor.');
     }
   }
 
   async function removeMessage(m) {
-    if (!confirm('¿Eliminar este mensaje?')) return;
+    if (!confirm('Â¿Eliminar este mensaje?')) return;
     try {
       await fetch(`/api/chats/${room.id}/messages/${m.id}`, { method: 'DELETE' });
     } catch {
-      setError('Sin conexión con el servidor.');
+      setError('Sin conexiÃ³n con el servidor.');
     }
   }
 
@@ -258,7 +260,7 @@ export default function ChatPanel({ user }) {
                     ? r.barber?.name || 'Equipo Barbados'
                     : r.client?.name}
                 </b>
-                <small>{r.messages?.[0]?.body || 'Sin mensajes todavía'}</small>
+                <small>{r.messages?.[0]?.body || 'Sin mensajes todavÃ­a'}</small>
               </span>
             </button>
             <button
@@ -268,14 +270,14 @@ export default function ChatPanel({ user }) {
                 e.stopPropagation();
                 deleteRoom(r.id);
               }}
-              title="Eliminar conversación"
+              title="Eliminar conversaciÃ³n"
             >
               <Trash2 size={15} />
             </button>
           </div>
         ))}
         {!rooms.length && (
-          <p className="muted empty-chat">Todavía no hay conversaciones.</p>
+          <p className="muted empty-chat">TodavÃ­a no hay conversaciones.</p>
         )}
       </aside>
       <section className="chat-main">
@@ -288,7 +290,7 @@ export default function ChatPanel({ user }) {
                     ? room.barber?.name || 'Equipo Barbados'
                     : room.client?.name}
                 </b>
-                <small>Mensajería de Barbados</small>
+                <small>MensajerÃ­a de Barbados</small>
               </div>
               <div className="chat-top-actions">
                 <button
@@ -313,7 +315,8 @@ export default function ChatPanel({ user }) {
                     {m.fileUrl &&
                       (m.fileType?.startsWith('image/') ? (
                         <a href={m.fileUrl} target="_blank" rel="noreferrer">
-                          <img
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+<img
                             className="chat-image"
                             src={m.fileUrl}
                             alt={m.fileName || 'Imagen adjunta'}
@@ -357,7 +360,7 @@ export default function ChatPanel({ user }) {
               <input
                 value={text}
                 onChange={(e) => setText(e.target.value)}
-                placeholder="Escribe un mensaje…"
+                placeholder="Escribe un mensajeâ€¦"
                 maxLength={3000}
               />
               <input
@@ -386,11 +389,13 @@ export default function ChatPanel({ user }) {
         ) : (
           <div className="chat-no-selection">
             <MessageCircle size={36} />
-            <b>Selecciona una conversación</b>
-            <span className="muted">Tus mensajes y archivos aparecerán aquí.</span>
+            <b>Selecciona una conversaciÃ³n</b>
+            <span className="muted">Tus mensajes y archivos aparecerÃ¡n aquÃ­.</span>
           </div>
         )}
       </section>
     </div>
   );
 }
+
+
