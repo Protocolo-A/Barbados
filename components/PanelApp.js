@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -1053,7 +1053,7 @@ function Products({ setNotice }) {
             }}
           >
             <Upload size={14} />
-            {uploading ? 'Subiendoâ€¦' : 'Subir desde dispositivo'}
+            {uploading ? 'Subiendo…' : 'Subir desde dispositivo'}
             <input
               type="file"
               accept="image/*"
@@ -1317,7 +1317,7 @@ function Services({ setNotice }) {
             }}
           >
             <Upload size={14} />
-            {uploading ? 'Subiendoâ€¦' : 'Subir foto'}
+            {uploading ? 'Subiendo…' : 'Subir foto'}
             <input
               type="file"
               accept="image/*"
