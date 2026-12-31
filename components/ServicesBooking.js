@@ -78,23 +78,38 @@ export default function ServicesBooking() {
                 key={s.id}
                 onClick={() => setForm((f) => ({ ...f, serviceId: s.id }))}
               >
-                {hasPhoto ? (
-                  <div className="service-thumb" style={{ marginBottom: 10, borderRadius: 10, overflow: 'hidden' }}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={s.imageUrl}
-                      alt={s.name}
-                      style={{ width: '100%', height: 140, objectFit: 'cover', display: 'block' }}
-                      onError={() => setBrokenImages((prev) => ({ ...prev, [s.id]: true }))}
-                    />
-                  </div>
-                ) : (
-                  <span className="service-icon">
-                    <Scissors />
-                  </span>
-                )}
-                <h3>{s.name}</h3>
+                <div className="service-card-top" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  {hasPhoto ? (
+                    <span
+                      className="service-icon service-photo"
+                      style={{
+                        width: 44,
+                        height: 44,
+                        borderRadius: 10,
+                        overflow: 'hidden',
+                        flexShrink: 0,
+                        padding: 0,
+                        display: 'inline-flex',
+                      }}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={s.imageUrl}
+                        alt={s.name}
+                        style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                        onError={() => setBrokenImages((prev) => ({ ...prev, [s.id]: true }))}
+                      />
+                    </span>
+                  ) : (
+                    <span className="service-icon" style={{ flexShrink: 0 }}>
+                      <Scissors />
+                    </span>
+                  )}
+                  <h3 style={{ margin: 0 }}>{s.name}</h3>
+                </div>
+
                 <p>{s.description}</p>
+
                 <div className="row-between">
                   <strong>{money(s.price)}</strong>
                   <small>
