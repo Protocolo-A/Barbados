@@ -91,6 +91,7 @@ model Service {
   description String?
   price       Decimal @db.Decimal(12,2)
   durationMin Int @default(30)
+  imageUrl    String?
   active      Boolean @default(true)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
