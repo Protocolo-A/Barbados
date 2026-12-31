@@ -5,10 +5,10 @@ import { Clock3, Scissors } from 'lucide-react';
 const money = (v) =>
   new Intl.NumberFormat('es-SV', { style: 'currency', currency: 'USD' }).format(Number(v || 0));
 
-function safeSrc(url) {
-  const s = String(url || '').trim();
-  if (!s) return '';
-  if (s.startsWith('/') || /^https?:\/\//i.test(s)) return s;
+function normalizeImageUrl(url) {
+  const raw = String(url || '').trim();
+  if (!raw) return '';
+  if (raw.startsWith('/') || /^https?:\/\//i.test(raw)) return raw;
   return '';
 }
 
@@ -78,7 +78,7 @@ export default function ServicesBooking() {
       <div className="booking-layout">
         <div className="service-grid">
           {services.map((s) => {
-            const src = safeSrc(s.imageUrl);
+            const src = normalizeImageUrl(s.imageUrl);
             const showPhoto = Boolean(src) && !broken[s.id];
 
             return (
@@ -92,10 +92,11 @@ export default function ServicesBooking() {
                     className="service-photo-box"
                     style={{
                       width: '100%',
-                      height: 128,
+                      height: 132,
                       borderRadius: 10,
                       overflow: 'hidden',
                       marginBottom: 10,
+                      background: 'rgba(0,0,0,0.04)',
                     }}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
