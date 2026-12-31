@@ -5,17 +5,17 @@ import { Clock3, Scissors } from 'lucide-react';
 const money = (v) =>
   new Intl.NumberFormat('es-SV', { style: 'currency', currency: 'USD' }).format(Number(v || 0));
 
-function normalizeImageUrl(url) {
-  const raw = String(url || '').trim();
-  if (!raw) return '';
-  if (raw.startsWith('/') || /^https?:\/\//i.test(raw)) return raw;
+function safeSrc(url) {
+  const s = String(url || '').trim();
+  if (!s) return '';
+  if (s.startsWith('/') || /^https?:\/\//i.test(s)) return s;
   return '';
 }
 
 export default function ServicesBooking() {
   const [services, setServices] = useState([]);
   const [barbers, setBarbers] = useState([]);
-  const [brokenImages, setBrokenImages] = useState({});
+  const [broken, setBroken] = useState({});
   const [form, setForm] = useState({ serviceId: '', barberId: '', date: '', time: '10:00' });
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -78,8 +78,8 @@ export default function ServicesBooking() {
       <div className="booking-layout">
         <div className="service-grid">
           {services.map((s) => {
-            const imgSrc = normalizeImageUrl(s.imageUrl);
-            const hasPhoto = Boolean(imgSrc) && !brokenImages[s.id];
+            const src = safeSrc(s.imageUrl);
+            const showPhoto = Boolean(src) && !broken[s.id];
 
             return (
               <article
@@ -87,21 +87,20 @@ export default function ServicesBooking() {
                 key={s.id}
                 onClick={() => setForm((f) => ({ ...f, serviceId: s.id }))}
               >
-                {hasPhoto ? (
+                {showPhoto ? (
                   <div
-                    className="service-media"
+                    className="service-photo-box"
                     style={{
                       width: '100%',
-                      height: 132,
-                      borderRadius: 12,
+                      height: 128,
+                      borderRadius: 10,
                       overflow: 'hidden',
-                      marginBottom: 12,
-                      background: 'rgba(0,0,0,0.04)',
+                      marginBottom: 10,
                     }}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src={imgSrc}
+                      src={src}
                       alt={s.name}
                       style={{
                         width: '100%',
@@ -110,7 +109,7 @@ export default function ServicesBooking() {
                         objectPosition: 'center',
                         display: 'block',
                       }}
-                      onError={() => setBrokenImages((prev) => ({ ...prev, [s.id]: true }))}
+                      onError={() => setBroken((prev) => ({ ...prev, [s.id]: true }))}
                     />
                   </div>
                 ) : (
@@ -120,7 +119,7 @@ export default function ServicesBooking() {
                 )}
 
                 <h3>{s.name}</h3>
-                {s.description ? <p>{s.description}</p> : null}
+                <p>{s.description || 'Servicio profesional de barbería.'}</p>
 
                 <div className="row-between">
                   <strong>{money(s.price)}</strong>
