@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -145,13 +145,13 @@ export default function PanelApp({ user }) {
           if (r.ok) {
             setStats(d);
           } else {
-            setNotice(d.error || 'No se pudieron cargar las estadísticas.');
+            setNotice(d.error || 'No se pudieron cargar las estadÃ­sticas.');
           }
           setLoading(false);
         })
         .catch((err) => {
           if (err?.name === 'AbortError' || controller.signal.aborted) return;
-          setNotice('No se pudieron cargar las estadísticas.');
+          setNotice('No se pudieron cargar las estadÃ­sticas.');
           setLoading(false);
         });
     };
@@ -177,7 +177,7 @@ export default function PanelApp({ user }) {
         <button
           type="button"
           className="mobile-backdrop"
-          aria-label="Cerrar menú"
+          aria-label="Cerrar menÃº"
           onClick={() => setMobileMenuOpen(false)}
         />
       )}
@@ -260,9 +260,9 @@ export default function PanelApp({ user }) {
             Ir al inicio
           </Link>
           <button type="button" onClick={logout}>
-            <LogOut size={17} /> Cerrar sesión
+            <LogOut size={17} /> Cerrar sesiÃ³n
           </button>
-          <small>Barbados | · v1.0</small>
+          <small>Barbados | Â· v1.0</small>
         </div>
       </aside>
 
@@ -272,7 +272,7 @@ export default function PanelApp({ user }) {
             <button
               type="button"
               className="icon-btn mobile-menu-btn"
-              aria-label="Abrir menú"
+              aria-label="Abrir menÃº"
               aria-expanded={mobileMenuOpen}
               onClick={() => setMobileMenuOpen((v) => !v)}
             >
@@ -301,7 +301,7 @@ export default function PanelApp({ user }) {
               type="button"
               className="btn btn-ghost btn-sm"
               onClick={logout}
-              title="Cerrar sesión"
+              title="Cerrar sesiÃ³n"
             >
               <LogOut size={16} />
               <span className="hide-mobile">Salir</span>
@@ -402,15 +402,15 @@ function Overview({ stats, period, setPeriod, event, setEvent, reload, loading }
     <>
       <div className="toolbar">
         <p className="muted">
-          Resultados de Barbados por período. Las ganancias son ventas menos costo de producto; el neto resta los egresos registrados.
+          Resultados de Barbados por perÃ­odo. Las ganancias son ventas menos costo de producto; el neto resta los egresos registrados.
         </p>
         <div className="toolbar-selects">
           <select value={period} onChange={(e) => setPeriod(e.target.value)}>
             <option value="day">Hoy</option>
             <option value="week">Esta semana</option>
             <option value="month">Este mes</option>
-            <option value="year">Este año</option>
-            <option value="all">Histórico</option>
+            <option value="year">Este aÃ±o</option>
+            <option value="all">HistÃ³rico</option>
           </select>
           <select value={event} onChange={(e) => setEvent(e.target.value)}>
             <option value="">Todos los eventos</option>
@@ -423,22 +423,22 @@ function Overview({ stats, period, setPeriod, event, setEvent, reload, loading }
 
       <div className="metric-grid">
         <Metric title="Ingresos brutos" value={money(m.gross)} icon={DollarSign} hint="Ventas pagadas" />
-        <Metric title="Costo de productos" value={money(m.productCost)} icon={Package} hint="Costo de mercancía vendida" />
+        <Metric title="Costo de productos" value={money(m.productCost)} icon={Package} hint="Costo de mercancÃ­a vendida" />
         <Metric title="Ganancia antes de gastos" value={money(m.profit)} icon={TrendingUp} hint="Ingresos menos costo" positive />
         <Metric title="Egresos" value={money(m.expenses)} icon={TrendingDown} hint="Gastos registrados" />
         <Metric title="Resultado neto" value={money(m.net)} icon={Wallet} hint="Ganancia menos egresos" positive={m.net >= 0} />
-        <Metric title="Citas" value={m.appointments || 0} icon={CalendarDays} hint="Solicitudes del período" />
+        <Metric title="Citas" value={m.appointments || 0} icon={CalendarDays} hint="Solicitudes del perÃ­odo" />
       </div>
 
       <div className="overview-grid">
         <section className="panel-card chart-card">
           <div className="row-between">
             <div>
-              <h3>Ingresos por día</h3>
-              <p className="muted">Actualización automática de pagos confirmados cada 15 segundos</p>
+              <h3>Ingresos por dÃ­a</h3>
+              <p className="muted">ActualizaciÃ³n automÃ¡tica de pagos confirmados cada 15 segundos</p>
             </div>
             <button type="button" className="btn btn-ghost btn-sm" onClick={reload} disabled={loading}>
-              {loading ? 'Actualizando…' : 'Actualizar'}
+              {loading ? 'Actualizandoâ€¦' : 'Actualizar'}
             </button>
           </div>
           <div className="chart-area">
@@ -459,14 +459,14 @@ function Overview({ stats, period, setPeriod, event, setEvent, reload, loading }
                 </AreaChart>
               </ResponsiveContainer>
             ) : (
-              <div className="empty-state">Aún no hay ventas pagadas para este período.</div>
+              <div className="empty-state">AÃºn no hay ventas pagadas para este perÃ­odo.</div>
             )}
           </div>
         </section>
 
         <section className="panel-card quick-card">
           <h3>Actividad del negocio</h3>
-          <div className="quick-stat"><span><CalendarDays /> Citas del período</span><b>{m.appointments || 0}</b></div>
+          <div className="quick-stat"><span><CalendarDays /> Citas del perÃ­odo</span><b>{m.appointments || 0}</b></div>
           <div className="quick-stat"><span><ShoppingBag /> Pedidos creados</span><b>{m.orders || 0}</b></div>
           <div className="quick-stat"><span><Package /> Productos activos</span><b>{m.products || 0}</b></div>
           <div className="quick-stat"><span><Users /> Usuarios activos</span><b>{m.users || 0}</b></div>
@@ -523,7 +523,7 @@ function PersonalOverview({ user, setTab }) {
         <div className="personal-card" onClick={() => setTab('appointments')}><CalendarDays /><b>Mis citas</b><span>Consultar y gestionar reservas</span></div>
         {user.role === 'CLIENT' && <div className="personal-card" onClick={() => setTab('orders')}><ShoppingBag /><b>Mis pedidos</b><span>Revisar compras y pagos</span></div>}
         <div className="personal-card" onClick={() => setTab('chats')}><MessageCircle /><b>Mensajes</b><span>Hablar con el equipo Barbados</span></div>
-        <div className="personal-card" onClick={() => setTab('profile')}><UserCog /><b>Mi perfil</b><span>Foto, teléfono y datos de cuenta</span></div>
+        <div className="personal-card" onClick={() => setTab('profile')}><UserCog /><b>Mi perfil</b><span>Foto, telÃ©fono y datos de cuenta</span></div>
       </div>
     </>
   );
@@ -591,7 +591,7 @@ function Appointments({ user, setNotice }) {
   }
 
   async function removeOne(id) {
-    if (!window.confirm('¿Borrar esta cita definitivamente de la base de datos?')) return;
+    if (!window.confirm('Â¿Borrar esta cita definitivamente de la base de datos?')) return;
     const r = await fetch(`/api/appointments/${id}`, { method: 'DELETE' });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) {
@@ -606,10 +606,10 @@ function Appointments({ user, setNotice }) {
   async function bulkDelete(mode) {
     const msg =
       mode === 'SELECTED'
-        ? `¿Borrar ${selectedIds.length} cita(s) seleccionada(s) definitivamente?`
+        ? `Â¿Borrar ${selectedIds.length} cita(s) seleccionada(s) definitivamente?`
         : mode === 'CLEAN_CLOSED'
-          ? '¿Limpiar todas las citas canceladas y completadas?'
-          : '¿Borrar TODAS las citas de la base de datos?';
+          ? 'Â¿Limpiar todas las citas canceladas y completadas?'
+          : 'Â¿Borrar TODAS las citas de la base de datos?';
     if (!window.confirm(msg)) return;
     const r = await fetch('/api/appointments/bulk-delete', {
       method: 'POST',
@@ -699,7 +699,7 @@ function Appointments({ user, setNotice }) {
             <option value="">Servicio</option>
             {services.map((s) => (
               <option key={s.id} value={s.id}>
-                {s.name} · {money(s.price)}
+                {s.name} Â· {money(s.price)}
               </option>
             ))}
           </select>
@@ -752,7 +752,7 @@ function Appointments({ user, setNotice }) {
               <th>Barbero</th>
               <th>Estado</th>
               <th>Importe</th>
-              <th>Acción</th>
+              <th>AcciÃ³n</th>
             </tr>
           </thead>
           <tbody>
@@ -961,7 +961,7 @@ function Products({ setNotice }) {
   }
 
   async function archive(id) {
-    if (!window.confirm('¿Archivar este producto?')) return;
+    if (!window.confirm('Â¿Archivar este producto?')) return;
     const r = await fetch(`/api/products/${id}`, { method: 'DELETE' });
     if (r.ok) {
       setNotice('Producto archivado.');
@@ -973,8 +973,8 @@ function Products({ setNotice }) {
     <>
       <div className="section-headline">
         <div>
-          <h2>Catálogo de productos</h2>
-          <p className="muted">Barbería y moda se mantienen en categorías independientes.</p>
+          <h2>CatÃ¡logo de productos</h2>
+          <p className="muted">BarberÃ­a y moda se mantienen en categorÃ­as independientes.</p>
         </div>
       </div>
       <div className="management-layout">
@@ -989,19 +989,19 @@ function Products({ setNotice }) {
             />
           </label>
           <label>
-            Descripción
+            DescripciÃ³n
             <textarea
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
             />
           </label>
           <label>
-            Categoría
+            CategorÃ­a
             <select
               value={form.category}
               onChange={(e) => setForm({ ...form, category: e.target.value })}
             >
-              <option value="BARBER">Productos de barbería</option>
+              <option value="BARBER">Productos de barberÃ­a</option>
               <option value="FASHION">Camisas, relojes, perfumes</option>
             </select>
           </label>
@@ -1068,7 +1068,7 @@ function Products({ setNotice }) {
             }}
           >
             <Upload size={14} />
-            {uploading ? 'Subiendo…' : 'Subir desde dispositivo'}
+            {uploading ? 'Subiendoâ€¦' : 'Subir desde dispositivo'}
             <input
               type="file"
               accept="image/*"
@@ -1124,7 +1124,7 @@ function Products({ setNotice }) {
                 });
               }}
             >
-              Cancelar edición
+              Cancelar ediciÃ³n
             </button>
           )}
         </form>
@@ -1133,10 +1133,10 @@ function Products({ setNotice }) {
             <thead>
               <tr>
                 <th>Producto</th>
-                <th>Categoría</th>
+                <th>CategorÃ­a</th>
                 <th>Precio</th>
                 <th>Costo</th>
-                <th>Físico</th>
+                <th>FÃ­sico</th>
                 <th>Reservado</th>
                 <th>Disponible</th>
                 <th></th>
@@ -1240,7 +1240,7 @@ function Services({ setNotice }) {
           galleryText: [...current, url].join('\n'),
         };
       });
-      setNotice(asCover ? 'Portada subida correctamente.' : 'Foto agregada a la galería del corte.');
+      setNotice(asCover ? 'Portada subida correctamente.' : 'Foto agregada a la galerÃ­a del corte.');
     } catch {
       setNotice('Error al subir la imagen.');
     } finally {
@@ -1263,7 +1263,7 @@ function Services({ setNotice }) {
         if (r.ok && d.url) uploaded.push(d.url);
       }
       if (!uploaded.length) {
-        setNotice('No se pudieron subir las fotos de la galería.');
+        setNotice('No se pudieron subir las fotos de la galerÃ­a.');
         return;
       }
       setForm((f) => {
@@ -1279,9 +1279,9 @@ function Services({ setNotice }) {
           galleryText: merged.join('\n'),
         };
       });
-      setNotice(`Se agregaron ${uploaded.length} foto(s) a la galería del corte.`);
+      setNotice(`Se agregaron ${uploaded.length} foto(s) a la galerÃ­a del corte.`);
     } catch {
-      setNotice('Error al subir las fotos de la galería.');
+      setNotice('Error al subir las fotos de la galerÃ­a.');
     } finally {
       setUploading(false);
     }
@@ -1360,7 +1360,7 @@ function Services({ setNotice }) {
   }
 
   async function archive(id) {
-    if (!window.confirm('¿Archivar servicio?')) return;
+    if (!window.confirm('Â¿Archivar servicio?')) return;
     await fetch(`/api/services/${id}`, { method: 'DELETE' });
     setTick((t) => t + 1);
   }
@@ -1369,9 +1369,9 @@ function Services({ setNotice }) {
     <>
       <div className="section-headline">
         <div>
-          <h2>Servicios de barbería</h2>
+          <h2>Servicios de barberÃ­a</h2>
           <p className="muted">
-            Precios, duración, portada y gama de fotos del corte (frente, perfil, acabado) para reservas.
+            Precios, duraciÃ³n, portada y gama de fotos del corte (frente, perfil, acabado) para reservas.
           </p>
         </div>
       </div>
@@ -1387,7 +1387,7 @@ function Services({ setNotice }) {
             />
           </label>
           <label>
-            Descripción
+            DescripciÃ³n
             <textarea
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
@@ -1405,7 +1405,7 @@ function Services({ setNotice }) {
             />
           </label>
           <label>
-            Duración (minutos)
+            DuraciÃ³n (minutos)
             <input
               type="number"
               min="5"
@@ -1425,7 +1425,7 @@ function Services({ setNotice }) {
             />
           </label>
           <label>
-            Galería del corte (una URL por línea o separadas por coma)
+            GalerÃ­a del corte (una URL por lÃ­nea o separadas por coma)
             <textarea
               rows={3}
               placeholder={'https://.../frente.jpg\nhttps://.../perfil.jpg\nhttps://.../acabado.jpg'}
@@ -1445,7 +1445,7 @@ function Services({ setNotice }) {
               }}
             >
               <Upload size={14} />
-              {uploading ? 'Subiendo…' : 'Subir portada'}
+              {uploading ? 'Subiendoâ€¦' : 'Subir portada'}
               <input
                 type="file"
                 accept="image/*"
@@ -1469,7 +1469,7 @@ function Services({ setNotice }) {
               }}
             >
               <Upload size={14} />
-              {uploading ? 'Subiendo…' : 'Agregar fotos al corte'}
+              {uploading ? 'Subiendoâ€¦' : 'Agregar fotos al corte'}
               <input
                 type="file"
                 accept="image/*"
@@ -1487,7 +1487,7 @@ function Services({ setNotice }) {
           {previewGallery.length > 0 && (
             <div style={{ marginTop: 8 }}>
               <small className="muted" style={{ display: 'block', marginBottom: 6 }}>
-                Vista previa completa ({previewGallery.length} {previewGallery.length === 1 ? 'foto' : 'fotos'}) — toca una para portada:
+                Vista previa completa ({previewGallery.length} {previewGallery.length === 1 ? 'foto' : 'fotos'}) â€” toca una para portada:
               </small>
               <div
                 style={{
@@ -1635,7 +1635,7 @@ function Services({ setNotice }) {
                   <p>{s.description}</p>
                   <small>
                     {s.durationMin} min
-                    {gallery.length > 1 ? ` · ${gallery.length} vistas del corte` : ''}
+                    {gallery.length > 1 ? ` Â· ${gallery.length} vistas del corte` : ''}
                   </small>
                 </div>
                 <strong>{money(s.price)}</strong>
@@ -1684,6 +1684,30 @@ const MEDIA_SLOTS = [
     label: 'Banner Servicios',
     hint: 'Se muestra en /servicios.',
     acceptVideo: false,
+  },
+  {
+    key: 'home_card_services',
+    label: 'Tarjeta 1 Inicio · Reserva tu próximo servicio',
+    hint: 'Acepta imagen (.jpg/.png/.webp) o video (.mp4/.webm).',
+    acceptVideo: true,
+  },
+  {
+    key: 'home_card_barber',
+    label: 'Tarjeta 2 Inicio · Productos para tu mejor versión',
+    hint: 'Acepta imagen (.jpg/.png/.webp) o video (.mp4/.webm).',
+    acceptVideo: true,
+  },
+  {
+    key: 'home_card_fashion',
+    label: 'Tarjeta 3 Inicio · Detalles que hacen la diferencia',
+    hint: 'Acepta imagen (.jpg/.png/.webp) o video (.mp4/.webm).',
+    acceptVideo: true,
+  },
+  {
+    key: 'home_booking_banner',
+    label: 'Banner inferior Inicio · Un buen corte empieza con una cita',
+    hint: 'Acepta imagen (.jpg/.png/.webp) o video (.mp4/.webm).',
+    acceptVideo: true,
   },
 ];
 
@@ -1768,7 +1792,7 @@ function MediaManager({ setNotice }) {
     }
     setNotice(
       fail.length
-        ? `Guardado: ${ok.join(', ') || 'ninguno'}. Falló: ${fail.join(', ')}.`
+        ? `Guardado: ${ok.join(', ') || 'ninguno'}. FallÃ³: ${fail.join(', ')}.`
         : `Guardado todo (${ok.join(', ')}).`
     );
   }
@@ -1803,7 +1827,7 @@ function MediaManager({ setNotice }) {
         <div>
           <h2>Multimedia de pantallas</h2>
           <p className="muted">
-            Cambia las imágenes o videos de portada desde tu dispositivo o pegando una URL directa del navegador.
+            Cambia las imÃ¡genes o videos de portada desde tu dispositivo o pegando una URL directa del navegador.
           </p>
         </div>
         <button
@@ -1812,7 +1836,7 @@ function MediaManager({ setNotice }) {
           disabled={savingAll || Boolean(busySlot)}
           onClick={saveAll}
         >
-          {savingAll ? 'Guardando todo…' : 'Guardar todo'}
+          {savingAll ? 'Guardando todoâ€¦' : 'Guardar todo'}
         </button>
       </div>
       <div
@@ -1887,7 +1911,7 @@ function MediaManager({ setNotice }) {
                   disabled={isBusy}
                   onClick={() => saveUrl(slot.key)}
                 >
-                  {busySlot === slot.key ? 'Guardando…' : 'Guardar URL'}
+                  {busySlot === slot.key ? 'Guardandoâ€¦' : 'Guardar URL'}
                 </button>
                 <label
                   className="btn btn-ghost btn-sm"
@@ -1976,7 +2000,7 @@ function Orders({ user, setNotice }) {
                 <td>
                   {o.items.map((i) => (
                     <div key={i.id}>
-                      {i.quantity} × {i.product?.name}
+                      {i.quantity} Ã— {i.product?.name}
                     </div>
                   ))}
                 </td>
@@ -2013,7 +2037,7 @@ function Orders({ user, setNotice }) {
                       onChange={(e) => changeStatus(o.id, e.target.value)}
                     >
                       <option value="PAID">Pagado</option>
-                      <option value="PROCESSING">En preparación</option>
+                      <option value="PROCESSING">En preparaciÃ³n</option>
                       <option value="COMPLETED">Completado</option>
                     </select>
                   ) : (
@@ -2024,7 +2048,7 @@ function Orders({ user, setNotice }) {
             ))}
           </tbody>
         </table>
-        {!items.length && <div className="empty-state">Todavía no hay pedidos.</div>}
+        {!items.length && <div className="empty-state">TodavÃ­a no hay pedidos.</div>}
       </div>
     </>
   );
@@ -2126,8 +2150,8 @@ function UsersManager({ setNotice }) {
 
   async function removeUser(u, hard = true) {
     const msg = hard
-      ? `¿Eliminar definitivamente a ${u.name} (${u.role})?`
-      : `¿Desactivar a ${u.name} (${u.role})?`;
+      ? `Â¿Eliminar definitivamente a ${u.name} (${u.role})?`
+      : `Â¿Desactivar a ${u.name} (${u.role})?`;
     if (!window.confirm(msg)) return;
 
     const qs = new URLSearchParams({ role: u.role });
@@ -2189,7 +2213,7 @@ function UsersManager({ setNotice }) {
             />
           </label>
           <label>
-            {editing ? 'Nueva contraseña (opcional)' : 'Contraseña temporal'}
+            {editing ? 'Nueva contraseÃ±a (opcional)' : 'ContraseÃ±a temporal'}
             <input
               type="password"
               minLength="10"
@@ -2199,7 +2223,7 @@ function UsersManager({ setNotice }) {
             />
           </label>
           <label>
-            Teléfono
+            TelÃ©fono
             <input
               value={form.phone}
               onChange={(e) => setForm({ ...form, phone: e.target.value })}
@@ -2228,7 +2252,7 @@ function UsersManager({ setNotice }) {
                 setForm({ name: '', email: '', password: '', phone: '', role: 'BARBER' });
               }}
             >
-              Cancelar edición
+              Cancelar ediciÃ³n
             </button>
           )}
         </form>
@@ -2305,7 +2329,7 @@ function Expenses({ setNotice }) {
   const [tick, setTick] = useState(0);
   const [form, setForm] = useState({
     description: '',
-    category: 'Operación',
+    category: 'OperaciÃ³n',
     amount: '',
     eventName: '',
   });
@@ -2334,13 +2358,13 @@ function Expenses({ setNotice }) {
       setNotice(d.error || 'No se pudo registrar.');
       return;
     }
-    setForm({ description: '', category: 'Operación', amount: '', eventName: '' });
+    setForm({ description: '', category: 'OperaciÃ³n', amount: '', eventName: '' });
     setNotice('Egreso registrado.');
     setTick((t) => t + 1);
   }
 
   async function del(id) {
-    if (!window.confirm('¿Eliminar este egreso?')) return;
+    if (!window.confirm('Â¿Eliminar este egreso?')) return;
     await fetch(`/api/expenses/${id}`, { method: 'DELETE' });
     setTick((t) => t + 1);
   }
@@ -2357,7 +2381,7 @@ function Expenses({ setNotice }) {
         <form className="panel-card edit-form" onSubmit={save}>
           <h3>Registrar egreso</h3>
           <label>
-            Descripción
+            DescripciÃ³n
             <input
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
@@ -2365,19 +2389,19 @@ function Expenses({ setNotice }) {
             />
           </label>
           <label>
-            Categoría
+            CategorÃ­a
             <select
               value={form.category}
               onChange={(e) => setForm({ ...form, category: e.target.value })}
             >
               {[
-                'Operación',
+                'OperaciÃ³n',
                 'Alquiler',
                 'Salarios',
                 'Suministros',
                 'Marketing',
                 'Mantenimiento',
-                'Servicios básicos',
+                'Servicios bÃ¡sicos',
                 'Impuestos',
                 'Otros',
               ].map((x) => (
@@ -2410,7 +2434,7 @@ function Expenses({ setNotice }) {
             <thead>
               <tr>
                 <th>Fecha</th>
-                <th>Descripción</th>
+                <th>DescripciÃ³n</th>
                 <th>Evento</th>
                 <th>Monto</th>
                 <th></th>
@@ -2424,7 +2448,7 @@ function Expenses({ setNotice }) {
                     {x.description}
                     <small>{x.category}</small>
                   </td>
-                  <td>{x.eventName || '—'}</td>
+                  <td>{x.eventName || 'â€”'}</td>
                   <td>
                     <b>{money(x.amount)}</b>
                   </td>
@@ -2475,7 +2499,7 @@ function Devices({ setNotice }) {
   }
 
   async function del(d) {
-    if (!window.confirm('¿Eliminar registro del dispositivo?')) return;
+    if (!window.confirm('Â¿Eliminar registro del dispositivo?')) return;
     await fetch(`/api/devices/${d.id}`, { method: 'DELETE' });
     setTick((t) => t + 1);
   }
@@ -2495,7 +2519,7 @@ function Devices({ setNotice }) {
               <th>Dispositivo</th>
               <th>Cuenta</th>
               <th>IP observada</th>
-              <th>Último acceso</th>
+              <th>Ãšltimo acceso</th>
               <th>Confianza</th>
               <th></th>
             </tr>
@@ -2536,7 +2560,7 @@ function Devices({ setNotice }) {
           </tbody>
         </table>
         {!items.length && (
-          <div className="empty-state">Todavía no hay dispositivos registrados.</div>
+          <div className="empty-state">TodavÃ­a no hay dispositivos registrados.</div>
         )}
       </div>
     </>
@@ -2581,7 +2605,7 @@ function PaymentSettings({ setNotice }) {
       if (!r.ok) throw new Error(d.error || 'No se pudo guardar.');
       setClientId('');
       setClientSecret('');
-      setNotice('Configuración de Wompi guardada y validada.');
+      setNotice('ConfiguraciÃ³n de Wompi guardada y validada.');
       setTick((t) => t + 1);
     } catch (err) {
       setNotice(err.message || 'Error al guardar la pasarela.');
@@ -2600,14 +2624,14 @@ function PaymentSettings({ setNotice }) {
           checked={enabled}
           onChange={(e) => setEnabled(e.target.checked)}
         />{' '}
-        Habilitar pagos en línea
+        Habilitar pagos en lÃ­nea
       </label>
       <label>
         Client ID
         <input
           value={clientId}
           onChange={(e) => setClientId(e.target.value)}
-          placeholder="Dejar vacío para conservar"
+          placeholder="Dejar vacÃ­o para conservar"
         />
       </label>
       <label>
@@ -2616,11 +2640,11 @@ function PaymentSettings({ setNotice }) {
           type="password"
           value={clientSecret}
           onChange={(e) => setClientSecret(e.target.value)}
-          placeholder="Dejar vacío para conservar"
+          placeholder="Dejar vacÃ­o para conservar"
         />
       </label>
       <button className="btn btn-primary" disabled={saving}>
-        {saving ? 'Guardando…' : 'Guardar configuración'}
+        {saving ? 'Guardandoâ€¦' : 'Guardar configuraciÃ³n'}
       </button>
     </form>
   );
@@ -2668,7 +2692,7 @@ function EventManager({ setNotice }) {
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="Ej. Navidad, Independencia…"
+          placeholder="Ej. Navidad, Independenciaâ€¦"
           required
         />
         <button className="btn btn-primary">Agregar</button>

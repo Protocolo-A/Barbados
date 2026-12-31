@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 import Link from 'next/link';
 import { Menu, X, UserRound } from 'lucide-react';
 import { useState } from 'react';
@@ -14,6 +14,7 @@ export default function PublicHeader() {
             className="brand-mark"
             style={{ width: 38, height: 38, overflow: 'hidden', borderRadius: '999px', padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
           >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={process.env.NEXT_PUBLIC_LOGO_URL || '/logo-1.jpeg'}
               alt="Barbados Barber & Goods"
@@ -28,7 +29,7 @@ export default function PublicHeader() {
         <button
           type="button"
           className="mobile-toggle"
-          aria-label="Abrir menú"
+          aria-label="Abrir menÃº"
           onClick={() => setOpen(!open)}
         >
           {open ? <X /> : <Menu />}

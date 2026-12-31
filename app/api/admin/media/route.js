@@ -262,3 +262,4 @@ export async function POST(request) {
     return error('No se pudo guardar el recurso.', 500);
   }
 }
+

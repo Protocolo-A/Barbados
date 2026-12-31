@@ -42,3 +42,4 @@ export async function GET() {
     return error('No se pudo cargar la multimedia.', 500);
   }
 }
+

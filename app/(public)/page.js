@@ -1,6 +1,7 @@
 ﻿import Link from 'next/link';
 import { ArrowUpRight, CalendarDays, Check, Clock3, ShieldCheck, ShoppingBag, Sparkles, Scissors } from 'lucide-react';
 import HomeHeroMedia from '@/components/HomeHeroMedia';
+import HomeMediaSlot from '@/components/HomeMediaSlot';
 
 export default function Home() {
   return (
@@ -70,7 +71,8 @@ export default function Home() {
         </div>
         <div className="feature-grid">
           <Link href="/servicios" className="feature-card feature-dark">
-            <span className="feature-icon">
+                    <HomeMediaSlot slot="home_card_services" className="slot-media-layer" alt="Reserva tu próximo servicio" />
+<span className="feature-icon">
               <Scissors />
             </span>
             <div>
@@ -86,7 +88,8 @@ export default function Home() {
             </div>
           </Link>
           <Link href="/tienda?categoria=BARBER" className="feature-card feature-sand">
-            <span className="feature-icon">
+                    <HomeMediaSlot slot="home_card_barber" className="slot-media-layer" alt="Productos para tu mejor versión" />
+<span className="feature-icon">
               <Sparkles />
             </span>
             <div>
@@ -102,7 +105,8 @@ export default function Home() {
             </div>
           </Link>
           <Link href="/tienda?categoria=FASHION" className="feature-card feature-olive">
-            <span className="feature-icon">
+                    <HomeMediaSlot slot="home_card_fashion" className="slot-media-layer" alt="Detalles que hacen la diferencia" />
+<span className="feature-icon">
               <ShoppingBag />
             </span>
             <div>
@@ -120,7 +124,8 @@ export default function Home() {
         </div>
       </section>
       <section className="booking-banner">
-        <div className="container booking-banner-inner">
+              <HomeMediaSlot slot="home_booking_banner" className="slot-media-layer" alt="Un buen corte empieza con una cita" />
+<div className="container booking-banner-inner">
           <div>
             <span className="eyebrow gold">TU TIEMPO, TU ESTILO</span>
             <h2>
@@ -161,3 +166,4 @@ export default function Home() {
     </>
   );
 }
+
