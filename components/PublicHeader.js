@@ -22,7 +22,7 @@ export default function PublicHeader() {
           </span>
           <span>
             BARBADOS
-            <small>BARBER &amp; GOODS</small>
+            <small>BARBADOS &amp; BARBERIA</small>
           </span>
         </Link>
         <button
