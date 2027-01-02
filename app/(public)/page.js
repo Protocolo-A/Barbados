@@ -15,7 +15,7 @@ export default function Home() {
             <h1>
               BARBADOS
               <br />
-              <em>Donde tu eres el lord</em>
+              <em></em>
             </h1>
             <p>Un espacio para cuidar tu imagen, descubrir productos y disfrutar una experiencia hecha a tu medida.</p>
             <div className="hero-actions">
