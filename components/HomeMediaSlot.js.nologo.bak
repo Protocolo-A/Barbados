@@ -1,0 +1,105 @@
+﻿'use client';
+
+import { useEffect, useState } from 'react';
+
+const LOADER_LOGO = '/brand/barbados-loader.png';
+
+export default function HomeMediaSlot({
+  slot,
+  fallbackSrc = '',
+  fallbackType = 'image',
+  alt = '',
+  className = '',
+  strictAdminOnly = true,
+}) {
+  const [media, setMedia] = useState(null);
+  const [fetching, setFetching] = useState(true);
+  const [assetReady, setAssetReady] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setFetching(true);
+    setAssetReady(false);
+
+    const safety = setTimeout(() => {
+      if (active) setAssetReady(true);
+    }, 2500);
+
+    fetch(`/api/media?slot=${encodeURIComponent(slot)}`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active) return;
+        const metaItem = data?.mediaMeta?.[slot];
+        const mediaUrl = data?.media?.[slot];
+        const item = Array.isArray(data)
+          ? data.find((d) => d.slot === slot)
+          : metaItem || (mediaUrl ? { url: mediaUrl, kind: 'image' } : data?.item || data?.[slot]);
+
+        if (item?.url) {
+          setMedia({
+            url: String(item.url).trim(),
+            type: item.kind || item.type || 'image',
+          });
+        } else {
+          setMedia(null);
+          setAssetReady(true);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setMedia(null);
+          setAssetReady(true);
+        }
+      })
+      .finally(() => {
+        if (active) setFetching(false);
+      });
+
+    return () => {
+      active = false;
+      clearTimeout(safety);
+    };
+  }, [slot]);
+
+  const src = media?.url || (strictAdminOnly ? '' : fallbackSrc);
+  const type = media?.type || fallbackType;
+  const isVideo = Boolean(src) && (type === 'video' || /\.(mp4|webm|ogg)(\?.*)?$/i.test(src));
+  const showLoader = fetching || (Boolean(src) && !assetReady);
+
+  return (
+    <>
+      {showLoader && (
+        <div className="slot-loader-layer" aria-hidden="true">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={LOADER_LOGO} alt="" className="slot-loader-logo" />
+        </div>
+      )}
+
+      {src && (
+        isVideo ? (
+          <video
+            src={src}
+            className={className}
+            style={{ opacity: assetReady ? 1 : 0, transition: 'opacity .22s ease' }}
+            autoPlay
+            muted
+            loop
+            playsInline
+            onLoadedData={() => setAssetReady(true)}
+            onError={() => setAssetReady(true)}
+          />
+        ) : (
+          /* eslint-disable-next-line @next/next/no-img-element */
+          <img
+            src={src}
+            alt={alt}
+            className={className}
+            style={{ opacity: assetReady ? 1 : 0, transition: 'opacity .22s ease' }}
+            onLoad={() => setAssetReady(true)}
+            onError={() => setAssetReady(true)}
+          />
+        )
+      )}
+    </>
+  );
+}

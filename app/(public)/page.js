@@ -11,7 +11,7 @@ export default function Home() {
         <div className="hero-overlay" />
         <div className="container hero-content">
           <div className="hero-copy">
-            <span className="eyebrow gold">BARBADOS · BARBERÍA</span>
+            <span className="eyebrow gold">BARBADOS - BARBERÍA</span>
             <h1>
               BARBADOS
               <br />

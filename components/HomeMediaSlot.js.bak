@@ -17,11 +17,13 @@ export default function HomeMediaSlot({
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!active || !data) return;
+        const metaItem = data.mediaMeta?.[slot];
+        const mediaUrl = data.media?.[slot];
         const item = Array.isArray(data)
           ? data.find((d) => d.slot === slot)
-          : data.item || data[slot] || data;
+          : metaItem || (mediaUrl ? { url: mediaUrl, type: 'image' } : data.item || data[slot]);
         if (item?.url) {
-          setMedia({ url: item.url, type: item.type || 'image' });
+          setMedia({ url: item.url, type: item.kind || item.type || 'image' });
         }
       })
       .catch(() => {});
