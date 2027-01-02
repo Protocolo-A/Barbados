@@ -35,12 +35,7 @@ export default function Home() {
               </span>
             </div>
           </div>
-          <div className="hero-stamp">
-            <span>BARBADOS</span>
-            <b>EST. 2015</b>
-            <i>BARBADOS.BARBERIA</i>
-          </div>
-        </div>
+</div>
       </section>
       <section className="intro-strip">
         <div className="container intro-grid">
@@ -166,4 +161,5 @@ export default function Home() {
     </>
   );
 }
+
 
